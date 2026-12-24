@@ -5,7 +5,8 @@
 #   scripts/sandbox.sh <output folder> <command...>
 #
 # SANDBOX_SIZE=3840x2160 and SANDBOX_SCALE=1.7 change the screen; SANDBOX_FILMS, the folder seen in
-# /tmp/films. Inside, the repository is in /tmp/app (read only) and the output folder in /tmp/out.
+# /tmp/films. Inside, the repository is in /tmp/app (read only) and the output folder in /tmp/out. With
+# SANDBOX_STRICT=1 KWin gives each program only what its .desktop file asks for, as in a real session.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,7 +26,7 @@ if [[ "${1:-}" != "--inside" ]]; then
     --ro-bind "${ROOT}" /tmp/app --ro-bind "${films}" /tmp/films --bind "${OUT}" /tmp/out \
     --unshare-ipc --die-with-parent --new-session \
     --clearenv --setenv PATH /usr/bin --setenv LANG "${LANG:-C.UTF-8}" \
-    --setenv SANDBOX_SCALE "${SANDBOX_SCALE:-1}" --setenv SANDBOX_SIZE "${SANDBOX_SIZE:-1920x1080}" \
+    --setenv SANDBOX_STRICT "${SANDBOX_STRICT:-0}" --setenv SANDBOX_SCALE "${SANDBOX_SCALE:-1}" --setenv SANDBOX_SIZE "${SANDBOX_SIZE:-1920x1080}" \
     --setenv HOME /var/home/sandbox --setenv XDG_RUNTIME_DIR "/run/user/${UID}" \
     --chdir /tmp/out /tmp/app/scripts/sandbox.sh --inside "$@"
 fi
@@ -40,7 +41,15 @@ export QT_FORCE_STDERR_LOGGING=1 WAYLAND_DISPLAY=wayland-sandbox QT_QPA_PLATFORM
 DBUS_SESSION_BUS_ADDRESS="$(/tmp/app/build/tools/dbus-daemon --session --fork --print-address --address="unix:path=${XDG_RUNTIME_DIR}/bus")"
 export DBUS_SESSION_BUS_ADDRESS
 
-env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORM KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
+if [[ "${SANDBOX_STRICT}" == 1 ]]; then
+  mkdir -p "${HOME}/.local/share/applications"
+  sed "s,^Exec=[^ ]*,Exec=/tmp/app/build/bin/mediaplayer," /tmp/app/build/mediaplayer.desktop \
+    >"${HOME}/.local/share/applications/mediaplayer.desktop"
+  printf '[Desktop Entry]\nType=Application\nName=poke\nExec=/tmp/app/build/tools/poke\nX-KDE-Wayland-Interfaces=%s\n' \
+    org_kde_kwin_fake_input >"${HOME}/.local/share/applications/poke.desktop"
+fi
+env -u WAYLAND_DISPLAY -u QT_QPA_PLATFORM KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 \
+  KWIN_WAYLAND_NO_PERMISSION_CHECKS="$((SANDBOX_STRICT == 1 ? 0 : 1))" \
   kwin_wayland --virtual --width "${SANDBOX_SIZE%x*}" --height "${SANDBOX_SIZE#*x}" --no-lockscreen \
   --socket "${WAYLAND_DISPLAY}" >/tmp/out/kwin.log 2>&1 &
 for _ in {1..100}; do
