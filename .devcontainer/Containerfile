@@ -1,0 +1,59 @@
+# Entorno de desarrollo del reproductor.
+# La versión de Fedora debe coincidir con la del host: se compila aquí, pero el
+# binario se ejecuta en el host contra sus propias librerías Qt.
+FROM registry.fedoraproject.org/fedora:45
+
+RUN dnf install -y --setopt=install_weak_deps=False \
+        gcc-c++ cmake ninja-build extra-cmake-modules gettext git \
+        clang-tools-extra gdb dbus-daemon \
+        qt6-qtbase-devel qt6-qtdeclarative-devel \
+        kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kconfig-devel \
+        kf6-ki18n-devel kf6-kirigami-devel kf6-kdbusaddons-devel \
+        kf6-kiconthemes-devel kf6-kcrash-devel kf6-kservice-devel \
+        kf6-qqc2-desktop-style breeze-icon-theme google-noto-sans-fonts \
+        appstream desktop-file-utils \
+    && dnf clean all
+
+# El FFmpeg de Fedora no trae H.264 ni HEVC: hace falta el de RPM Fusion. La firma del repositorio se
+# comprueba con la clave que Fedora distribuye en distribution-gpg-keys.
+RUN dnf install -y --setopt=install_weak_deps=False distribution-gpg-keys \
+    && rpm --import /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-2020 \
+    && dnf install -y --setopt=localpkg_gpgcheck=1 \
+        https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-45.noarch.rpm \
+    && dnf install -y --setopt=install_weak_deps=False --allowerasing \
+        ffmpeg ffmpeg-devel \
+        meson glslang-devel libshaderc-devel lcms2-devel vulkan-headers vulkan-loader-devel \
+        libass-devel libdisplay-info-devel libdrm-devel mesa-libEGL-devel mesa-libGL-devel mesa-libgbm-devel \
+        wayland-devel wayland-protocols-devel libxkbcommon-devel libva-devel \
+        pipewire-devel pulseaudio-libs-devel luajit-devel uchardet-devel libarchive-devel zimg-devel \
+        qt6-qtbase-private-devel \
+    && dnf clean all
+
+# mpv 0.43 aún no ha salido y es la primera con gpu-next en la API: se compila desde un commit fijo.
+ARG LIBPLACEBO=aaafef9d3f42daadb89511a04a83f6355443abae
+ARG MPV=af4a2cd74959d5f734f3d772dae7362c661cf740
+ARG NVCODEC=n13.0.19.1
+RUN set -e; mkdir /src; cd /src; \
+    git clone -q --filter=blob:none https://code.videolan.org/videolan/libplacebo.git; \
+    git -C libplacebo checkout -q "${LIBPLACEBO}"; \
+    git -C libplacebo submodule update -q --init --depth 1; \
+    git clone -q --filter=blob:none https://github.com/mpv-player/mpv.git; \
+    git -C mpv checkout -q "${MPV}"; \
+    git clone -q --depth 1 --branch "${NVCODEC}" https://github.com/FFmpeg/nv-codec-headers.git; \
+    make -s -C nv-codec-headers install PREFIX=/usr
+RUN set -e; cd /src; export PKG_CONFIG_PATH=/opt/mpv/lib/pkgconfig:/usr/lib/pkgconfig; \
+    meson setup lp-build libplacebo --prefix=/opt/mpv --libdir=lib --buildtype=release \
+        -Ddemos=false -Dtests=false -Dvulkan=enabled -Dopengl=enabled -Dlcms=enabled; \
+    meson install -C lp-build; \
+    meson setup mpv-build mpv --prefix=/opt/mpv --libdir=lib --buildtype=release -Db_ndebug=false \
+        -Dlibmpv=true -Dcplayer=true -Dgl=enabled -Degl-wayland=enabled -Dvulkan=enabled -Dwayland=enabled \
+        -Dx11=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled -Dpipewire=enabled -Dmanpage-build=disabled; \
+    meson install -C mpv-build; \
+    rm -rf lp-build mpv-build
+
+# El motor es de Rust; bindgen necesita libclang para leer las cabeceras de mpv.
+RUN dnf install -y --setopt=install_weak_deps=False cargo rust rustfmt clippy clang-devel \
+    && dnf clean all
+
+WORKDIR /workspace
+CMD ["/bin/bash"]
