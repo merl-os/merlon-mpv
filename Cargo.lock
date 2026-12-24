@@ -90,6 +90,7 @@ name = "engine"
 version = "0.0.1"
 dependencies = [
  "bindgen",
+ "bitflags",
  "khronos-egl",
  "libc",
  "pkg-config",
@@ -101,6 +102,7 @@ dependencies = [
  "wayland-egl",
  "wayland-protocols",
  "wayland-protocols-plasma",
+ "wayland-scanner",
 ]
 
 [[package]]

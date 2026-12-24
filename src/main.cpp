@@ -3,6 +3,7 @@
 #include "engine.h"
 #include "film.h"
 #include "mpris.h"
+#include "nightlight.h"
 #include "shadow.h"
 #include "window.h"
 
@@ -167,6 +168,7 @@ int main(int argc, char *argv[])
     KLocalization::setupLocalizedContext(over.engine());
     over.rootContext()->setContextProperty(u"film"_s, &film);
     over.rootContext()->setContextProperty(u"host"_s, &window);
+    over.rootContext()->setContextProperty(u"nightLight"_s, new NightLight(&film));
 
     // Before the interface, which does not have to be there for the film to start.
     const auto open = [&](const QStringList &arguments, const QString &folder) {

@@ -42,6 +42,7 @@ public:
     Q_INVOKABLE static QUrl url(const QString &path);
     /** Of a file. */
     Q_INVOKABLE static QUrl folder(const QString &path);
+    Q_INVOKABLE static void copy(const QString &text);
 
     void setFilmSize(const QSize &pixels);
     /** As it was the last time. */

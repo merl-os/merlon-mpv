@@ -3,12 +3,13 @@ add_executable(mediaplayer
     film.cpp
     main.cpp
     mpris.cpp
+    nightlight.cpp
     shadow.cpp
     window.cpp
 )
 file(GLOB icons RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg)
 file(GLOB pages RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml)
-set_source_files_properties(qml/Actions.qml qml/Format.qml qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Actions.qml qml/Fidelity.qml qml/Format.qml qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(page ${pages})
     get_filename_component(name ${page} NAME)
     set_source_files_properties(${page} PROPERTIES QT_RESOURCE_ALIAS ${name})

@@ -4,6 +4,7 @@
 #include "engine.h"
 #include "film.h"
 
+#include <QClipboard>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLocale>
@@ -213,6 +214,11 @@ QUrl Window::url(const QString &path)
 QUrl Window::folder(const QString &path)
 {
     return path.startsWith(u'/') ? QUrl::fromLocalFile(path.section(u'/', 0, -2)) : QUrl();
+}
+
+void Window::copy(const QString &text)
+{
+    QGuiApplication::clipboard()->setText(text);
 }
 
 void Window::tellSize()

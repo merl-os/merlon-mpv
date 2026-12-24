@@ -11,6 +11,7 @@ mod color;
 mod control;
 mod corners;
 mod director;
+mod fidelity;
 mod history;
 mod mpv;
 mod on_top;
@@ -18,6 +19,7 @@ mod output;
 mod player;
 mod playlist;
 mod request;
+mod screens;
 mod settings;
 mod video;
 

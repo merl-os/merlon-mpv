@@ -77,6 +77,7 @@ impl Director {
                     self.changed_settings(&before);
                 }
             }
+            Request::NightLight { temperature } => self.night_light = temperature,
             Request::Cover { part } => {
                 self.covered = part.clamp(0.0, 0.9);
                 self.place_subtitles(self.subtitle_height);
@@ -183,7 +184,11 @@ impl Director {
         }
         self.tell(&json!({ "loaded": true, "path": film.path, "title": title(&film.path), "eofReached": false }));
         self.tell_playlist();
-        self.set("pause", &false.into());
+        // It waits for the first frame to be seen: preparing it takes as long as some of the next ones.
+        self.set("pause", &true.into());
+        self.starting = Some(false);
+        self.paused = false;
+        self.tell(&json!({ "pause": false }));
         self.ask(NOTHING, &["loadfile", &film.path, "replace", "-1", &options.join(",")]);
         self.loading = Some(film);
         if let Some(position) = resumed {
@@ -223,6 +228,13 @@ impl Director {
         }
         if name == "sub-pos" {
             return self.place_subtitles(value.as_f64().unwrap_or(100.0));
+        }
+        if name == "pause"
+            && let Some(paused) = &mut self.starting
+        {
+            *paused = *value == true;
+            self.paused = *paused;
+            return self.tell(&json!({ "pause": value }));
         }
         let text = match value {
             Value::Bool(true) => "yes".into(),

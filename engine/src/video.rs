@@ -84,6 +84,8 @@ pub enum Notice {
     /// And how many refreshes later than mpv believes each frame is seen.
     RefreshRate(f64, usize),
     ColorRefused,
+    /// The first frame after `release`.
+    Drawn,
     /// 10 bits per channel in 16, RGB, from the top left corner.
     Captured(Vec<u16>, Size),
     Failed(String),
@@ -94,12 +96,24 @@ struct Changes {
     geometry: Option<Geometry>,
     output: Option<OutputColor>,
     held: bool,
+    released: bool,
     redraw: bool,
     capture: bool,
 }
 
+/// How it is being drawn, and where it is seen.
+#[derive(Clone, Default)]
+pub struct Drawing {
+    /// Bits of each colour that the compositor gets.
+    pub bits: u32,
+    pub renderer: String,
+    /// The name of the screen for the compositor.
+    pub screen: String,
+}
+
 struct Shared {
     changes: Mutex<Changes>,
+    drawing: Mutex<Drawing>,
     clock: Mutex<PresentClock>,
     quit: AtomicBool,
     frame: AtomicBool,
@@ -147,6 +161,7 @@ impl VideoSurface {
         }
         let shared = Arc::new(Shared {
             changes: Mutex::default(),
+            drawing: Mutex::default(),
             clock: Mutex::default(),
             quit: AtomicBool::new(false),
             frame: AtomicBool::new(false),
@@ -193,7 +208,7 @@ impl VideoSurface {
         };
         for global in globals.contents().clone_list() {
             if global.interface == WlOutput::interface().name {
-                globals.registry().bind::<WlOutput, _, _>(global.name, global.version.min(2), &handle, ());
+                globals.registry().bind::<WlOutput, _, _>(global.name, global.version.min(4), &handle, ());
             }
         }
         // From version 2 on, identities come in two halves; nothing here needs them.
@@ -257,6 +272,7 @@ impl VideoSurface {
     pub fn release(&self, output: Option<OutputColor>) {
         let mut changes = lock(&self.shared.changes);
         changes.held = false;
+        changes.released = true;
         changes.redraw = true;
         if output.is_some() {
             changes.output = output;
@@ -278,6 +294,10 @@ impl VideoSurface {
     /// The one of the window.
     pub fn window(&self) -> &WlSurface {
         &self.parent
+    }
+
+    pub fn drawing(&self) -> Drawing {
+        lock(&self.shared.drawing).clone()
     }
 
     pub fn clock(&self) -> PresentClock {
@@ -321,8 +341,9 @@ pub struct State {
     entered: bool,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct Screen {
+    name: String,
     mode: Size,
     on_its_side: bool,
 }
@@ -428,6 +449,11 @@ impl Painter {
 
     fn set_up(&mut self) -> Result<Graphics, Box<dyn Error>> {
         let graphics = Graphics::new(&self.connection, &self.surface)?;
+        {
+            let mut drawing = lock(&self.shared.drawing);
+            drawing.bits = graphics.format.depth.unsigned_abs();
+            drawing.renderer = graphics.renderer();
+        }
 
         let mut gl =
             sys::mpv_opengl_init_params { get_proc_address: Some(get_proc_address), get_proc_address_ctx: null_mut() };
@@ -512,6 +538,10 @@ impl Painter {
             (changes.geometry.take(), changes.output.take())
         };
         let moved = std::mem::take(&mut self.state.entered);
+        if moved {
+            let screen = self.state.output.as_ref().and_then(|output| self.state.outputs.get(output));
+            lock(&self.shared.drawing).screen = screen.map(|screen| screen.name.clone()).unwrap_or_default();
+        }
         if let Some(geometry) = geometry.or(self.geometry.filter(|_| moved))
             && geometry.size.0 > 0
             && geometry.size.1 > 0
@@ -596,6 +626,9 @@ impl Painter {
         self.state.queued += 1;
         self.state.owed |= std::mem::take(&mut self.skipped);
         self.state.ask_for_more();
+        if std::mem::take(&mut lock(&self.shared.changes).released) {
+            (self.notify)(Notice::Drawn);
+        }
         Ok(())
     }
 }
@@ -780,6 +813,10 @@ impl Dispatch<WlOutput, ()> for State {
         match event {
             Event::Mode { flags: WEnum::Value(flags), width, height, .. } if flags.contains(Mode::Current) => {
                 screen.mode = (width, height);
+                state.entered = true;
+            }
+            Event::Name { name } => {
+                screen.name = name;
                 state.entered = true;
             }
             Event::Geometry { transform: WEnum::Value(transform), .. } => {

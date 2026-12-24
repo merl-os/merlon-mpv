@@ -5,16 +5,20 @@
 use crate::{
     actions::{ACTIONS, Keys},
     awake::Awake,
+    fidelity::{Facts, Sound, bits, nits},
     history::History,
     mpv::{Event, Mpv},
     output::{DisplayColor, FilmColor, OutputColor, SDR_WHITE, sdr_curve},
     player::Message,
     playlist::Playlist,
+    request::Request,
+    screens::Screens,
     settings::{Settings, Store, folder},
     video::{Notice, Size, VideoSurface},
 };
 use serde_json::{Map, Value, json};
 use std::{
+    collections::VecDeque,
     error::Error,
     fs,
     io::{self, Write},
@@ -27,6 +31,11 @@ use std::{
 const WARM_UP: Duration = Duration::from_secs(4);
 /// How often it is written where the film goes, in case the light goes out.
 const REMEMBER_EVERY: Duration = Duration::from_secs(30);
+/// From its first frame, if it is not seen.
+const START_WITHIN: Duration = Duration::from_millis(500);
+const JUDGE_EVERY: Duration = Duration::from_secs(1);
+/// What the lost and late frames of the verdict are from.
+const SECONDS_JUDGED: usize = 20;
 /// Seconds between one position and the next that the interface is told of.
 const TELL_EVERY: f64 = 0.1;
 /// An option for the tests, that is not of mpv: takes the display for one of HDR with this peak, in cd/m².
@@ -102,6 +111,16 @@ pub struct Film {
     pub pending_subtitle: Option<String>,
 }
 
+/// Since it all started.
+#[derive(Clone, Copy, Default)]
+struct Counted {
+    frames: u64,
+    late: u64,
+    lost: u64,
+    commits: u64,
+    direct: u64,
+}
+
 pub struct Track {
     pub kind: String,
     pub id: i64,
@@ -142,6 +161,10 @@ pub struct Director {
     pub loading: Option<Film>,
     pub tracks: Vec<Track>,
     pub paused: bool,
+    /// If it has to be paused once the first frame has been seen.
+    pub starting: Option<bool>,
+    /// Then it starts, even if the first frame has not been seen.
+    start_by: Option<Instant>,
     pub ended: bool,
     told_position: f64,
     remembered: Instant,
@@ -151,6 +174,18 @@ pub struct Director {
     pub covered: f64,
     /// How much later than mpv believes the picture is seen, in seconds.
     lag: f64,
+
+    screens: Option<Screens>,
+    refresh_rate: f64,
+    refused: bool,
+    /// In kelvin, if Plasma is making the screen warmer.
+    pub night_light: Option<f64>,
+    /// When it was, or `None` to do it now.
+    pub judged: Option<Instant>,
+    /// One for each of the last seconds.
+    counted: VecDeque<Counted>,
+    /// Until then the pace says nothing.
+    settled: Instant,
 
     awake: Option<Awake>,
     pub capture: Option<PathBuf>,
@@ -172,6 +207,12 @@ impl Director {
         let settings = Store::load(folder("XDG_CONFIG_HOME", ".config").join("settings.toml"));
         let history = History::load(folder("XDG_STATE_HOME", ".local/state").join("history.json"));
         let volume = history.volume().to_string();
+        // Without it the first second of each film is lost compiling them.
+        let shaders = folder("XDG_CACHE_HOME", ".cache").join("shaders");
+        if let Err(error) = fs::create_dir_all(&shaders) {
+            eprintln!("mediaplayer: {}: {error}", shaders.display());
+        }
+        let shaders = shaders.to_string_lossy();
         let own = [
             ("vo", "libmpv"),
             ("config", "no"),
@@ -190,6 +231,7 @@ impl Director {
             ("load-commands", "no"),
             ("load-context-menu", "no"),
             ("ytdl", "no"),
+            ("gpu-shader-cache-dir", &shaders),
             ("profile", "high-quality"),
             ("hwdec", "auto-safe"),
             ("video-sync", "display-resample"),
@@ -236,6 +278,9 @@ impl Director {
         let awake = Awake::new(video.connection(), video.window())
             .inspect_err(|error| eprintln!("mediaplayer: the screen may go off: {error}"))
             .ok();
+        let screens = Screens::new(video.connection())
+            .inspect_err(|error| eprintln!("mediaplayer: nothing is known of the screens: {error}"))
+            .ok();
         Self {
             mpv,
             video,
@@ -256,6 +301,8 @@ impl Director {
             loading: None,
             tracks: Vec::new(),
             paused: false,
+            starting: None,
+            start_by: None,
             ended: false,
             told_position: 0.0,
             remembered: Instant::now(),
@@ -263,6 +310,13 @@ impl Director {
             subtitle_height: 100.0,
             covered: 0.0,
             lag: 0.0,
+            screens,
+            refresh_rate: 0.0,
+            refused: false,
+            night_light: None,
+            judged: None,
+            counted: VecDeque::new(),
+            settled: Instant::now(),
             awake,
             capture: None,
             measure: None,
@@ -287,7 +341,11 @@ impl Director {
         );
         self.tell(&json!({ "actions": actions.collect::<Value>() }));
         loop {
-            let event = self.mpv.wait(if self.measure.is_some() { 0.1 } else { -1.0 });
+            let event = self.mpv.wait(match (&self.measure, &self.film) {
+                (Some(_), _) => 0.1,
+                (None, Some(_)) => JUDGE_EVERY.as_secs_f64(),
+                (None, None) => -1.0,
+            });
             self.listen(event);
             for message in messages.try_iter() {
                 match message {
@@ -296,12 +354,32 @@ impl Director {
                         self.history.save();
                         return;
                     }
-                    Message::Ask(request) => self.answer(request),
+                    Message::Ask(request) => {
+                        // Whatever is changed, the verdict is seen at once. These two come by the dozen.
+                        if !matches!(request, Request::Seek { .. } | Request::Cover { .. }) {
+                            self.judged = None;
+                        }
+                        self.answer(request);
+                    }
                     Message::Video(notice) => self.notice(notice),
                 }
             }
+            if self.start_by.is_some_and(|by| Instant::now() > by) {
+                self.start();
+            }
             self.keep_measuring();
             self.stay_awake();
+            self.keep_judging();
+        }
+    }
+
+    /// Once the first frame is there, the film goes.
+    fn start(&mut self) {
+        self.start_by = None;
+        if self.starting.take() == Some(false)
+            && let Err(error) = self.mpv.set("pause", "no")
+        {
+            eprintln!("mediaplayer: pause: {error}");
         }
     }
 
@@ -328,7 +406,12 @@ impl Director {
             Event::VideoReconfig => self.look_at_the_film(),
             Event::PlaybackRestart => {
                 self.look_at_the_film();
-                if self.held {
+                self.settle();
+                self.judged = None;
+                if self.starting.is_some() {
+                    self.start_by = Some(Instant::now() + START_WITHIN);
+                }
+                if self.held || self.starting.is_some() {
                     self.held = false;
                     self.video.release(None);
                 }
@@ -339,6 +422,9 @@ impl Director {
             Event::EndFile { error } => {
                 self.remember();
                 self.film = None;
+                if self.loading.is_none() {
+                    self.start();
+                }
                 if let Some(error) = error {
                     self.event("error", json!({ "kind": "film", "text": error, "path": self.playlist.current() }));
                 }
@@ -372,6 +458,7 @@ impl Director {
                     film.duration = duration;
                 }
             }
+            "pause" if self.starting.is_some() => return,
             "pause" => {
                 self.paused = value == true;
                 if self.paused
@@ -425,10 +512,17 @@ impl Director {
                     eprintln!("mediaplayer: display-fps-override: {error}");
                 }
                 self.lag = late as f64 / rate;
+                self.refresh_rate = rate;
+                self.settle();
                 self.set_audio_delay(self.audio_delay);
                 self.tell(&json!({ "refreshRate": rate }));
             }
-            Notice::ColorRefused => self.tell(&json!({ "colorRefused": true })),
+            Notice::ColorRefused => self.refused = true,
+            Notice::Drawn => {
+                if self.start_by.is_some() {
+                    self.start();
+                }
+            }
             Notice::Failed(error) => self.event("error", json!({ "kind": "video", "text": error })),
             Notice::Captured(pixels, size) => {
                 if let Some(path) = self.capture.take() {
@@ -456,6 +550,134 @@ impl Director {
             eprintln!("mediaplayer: sub-pos: {error}");
         }
         self.tell(&json!({ "subPos": self.subtitle_height }));
+    }
+
+    /// Once a second, and whenever something changes that may change the verdict.
+    fn keep_judging(&mut self) {
+        if self.film.is_none() || self.held || self.judged.is_some_and(|last| last.elapsed() < JUDGE_EVERY) {
+            return;
+        }
+        self.judged = Some(Instant::now());
+        let facts = self.facts();
+        if facts.width > 0.0 {
+            self.tell(&json!({ "fidelity": facts.report() }));
+        }
+    }
+
+    /// What has happened since the pace was settled: after a jump or a pause nothing can be said of it. And
+    /// the frames that have been lost from the beginning.
+    fn count(&mut self, rate: f64) -> (Counted, u64) {
+        let clock = self.video.clock();
+        let (frames, late) = clock.frames(rate);
+        let (commits, direct) = clock.commits();
+        let dropped = ["frame-drop-count", "decoder-frame-drop-count"].map(|name| self.mpv.number(name).unwrap_or(0.0));
+        let lost = dropped.iter().sum::<f64>() as u64;
+        let now = Counted { frames, late, lost, commits, direct };
+        if self.paused || self.ended {
+            self.settle();
+        } else if Instant::now() > self.settled {
+            self.counted.push_back(now);
+        }
+        while self.counted.len() > SECONDS_JUDGED {
+            self.counted.pop_front();
+        }
+        let first = self.counted.front().unwrap_or(&now);
+        let recent = Counted {
+            frames: frames.saturating_sub(first.frames),
+            late: late.saturating_sub(first.late),
+            lost: lost.saturating_sub(first.lost),
+            commits: commits.saturating_sub(first.commits),
+            direct: direct.saturating_sub(first.direct),
+        };
+        (recent, lost)
+    }
+
+    fn settle(&mut self) {
+        self.counted.clear();
+        self.settled = Instant::now() + WARM_UP;
+    }
+
+    fn facts(&mut self) -> Facts {
+        let video = self.mpv.value("video-params");
+        let track = self.mpv.value("current-tracks/video");
+        let output = self.mpv.value("video-out-params");
+        let frame = self.mpv.value("osd-dimensions");
+        let number = |map: &Value, name: &str| map[name].as_f64().unwrap_or_default();
+        let text = |map: &Value, name: &str| map[name].as_str().unwrap_or_default().to_owned();
+        let get = |name: &str| self.mpv.get(name).unwrap_or_default();
+        let is = |name: &str, usual: &str| !["", usual].contains(&get(name).as_str());
+        let rate = [get("container-fps"), get("estimated-vf-fps")].iter().find_map(|rate| rate.parse().ok());
+        let rate = rate.unwrap_or(0.0);
+        let format =
+            |map: &Value| ["hw-pixelformat", "pixelformat"].into_iter().find_map(|name| map[name].as_str().map(bits));
+        let sound = |name: &str| {
+            let sound = self.mpv.value(name);
+            Some(Sound { rate: sound["samplerate"].as_f64()?, channels: sound["channel-count"].as_i64()? })
+        };
+        let passes = self.mpv.value("vo-passes");
+        let time: f64 = passes["fresh"].as_array().into_iter().flatten().map(|pass| number(pass, "avg")).sum();
+        let drawing = self.video.drawing();
+        let interlaced = self.mpv.value("video-frame-info/interlaced") == true;
+        let knobs = ["brightness", "contrast", "saturation", "gamma", "hue"];
+        let decoder = Some(get("hwdec-current")).filter(|decoder| !["", "no"].contains(&decoder.as_str()));
+        let hdr = self.color.is_some_and(|color| color.hdr);
+        let (output_hdr, output_peak, untouched) = match self.output {
+            Some(OutputColor::Hdr { peak, untouched, .. }) => (true, peak, untouched),
+            _ => (false, SDR_WHITE, false),
+        };
+        let mut facts = Facts {
+            codec: text(&track, "codec"),
+            profile: text(&track, "codec-profile"),
+            width: number(&video, "dw"),
+            height: number(&video, "dh"),
+            bits: format(&video).unwrap_or(8),
+            transfer: text(&video, "gamma"),
+            primaries: text(&video, "primaries"),
+            film_peak: if hdr { self.color.and_then(|color| color.peak()).unwrap_or_default() } else { 0.0 },
+            scene_peak: output["max-pq-y"].as_f64().map(nits).unwrap_or_default(),
+            dolby_vision: track["dolby-vision-profile"].as_i64(),
+            rate,
+            interlaced,
+            decoder,
+            lost: 0,
+            lost_in_all: 0,
+            drawn_width: number(&frame, "w") - number(&frame, "ml") - number(&frame, "mr"),
+            drawn_height: number(&frame, "h") - number(&frame, "mt") - number(&frame, "mb"),
+            scaler: get("scale"),
+            tone_mapping: get("tone-mapping"),
+            milliseconds: time / 1e6,
+            renderer: drawing.renderer,
+            deinterlaced: get("deinterlace-active") == "yes",
+            gamma_converted: !hdr && self.color.is_some_and(|color| color.curve.is_none()),
+            adjusted: knobs.iter().any(|knob| self.mpv.number(knob).unwrap_or_default() != 0.0),
+            debanded: is("deband", "no"),
+            blended: is("interpolation", "no"),
+            shaders: self.mpv.value("glsl-shaders").as_array().map_or(0, Vec::len),
+            stretched: self.mpv.number("video-aspect-override").is_some_and(|aspect| aspect > 0.0),
+            cropped: self.mpv.number("panscan").is_some_and(|part| part > 0.0),
+            speed: self.mpv.number("speed").unwrap_or(1.0),
+            output_bits: drawing.bits,
+            output_hdr,
+            output_peak,
+            untouched,
+            refused: self.refused,
+            screen: self.screens.as_mut().and_then(|screens| screens.find(&drawing.screen)),
+            night_light: self.night_light,
+            refresh_rate: self.refresh_rate,
+            frames: 0,
+            late: 0,
+            direct: false,
+            sound: self.mpv.value("current-tracks/audio/codec").as_str().map(str::to_owned),
+            sound_in: sound("audio-params"),
+            sound_out: sound("audio-out-params"),
+            passthrough: get("audio-out-params/format").starts_with("spdif"),
+            sound_speed: self.mpv.number("audio-speed-correction").unwrap_or(1.0),
+        };
+        let (counted, lost) = self.count(rate * facts.speed);
+        (facts.lost, facts.lost_in_all) = (counted.lost, lost);
+        (facts.frames, facts.late) = (counted.frames, counted.late);
+        facts.direct = counted.commits > 0 && counted.direct == counted.commits;
+        facts
     }
 
     /// The settings that are of mpv, once it is running.
@@ -523,6 +745,8 @@ impl Director {
         }
         self.held = false;
         self.output = Some(output);
+        self.refused = false;
+        self.judged = None;
         self.video.release(Some(output));
         self.tell(&json!({ "output": output.describe() }));
     }
@@ -564,6 +788,7 @@ impl Director {
             "output": self.output.map(|output| output.mpv_options().map(|(name, _)| self.mpv.get(name))),
             "presentation": self.video.clock().report(self.mpv.number("container-fps").unwrap_or_default()),
             "mpv": counted,
+            "lostWhenOpening": before[0] + before[1],
             "vsyncJitter": self.mpv.number("vsync-jitter"),
             "processor": (processor_time() - processor) / seconds,
         });

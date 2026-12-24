@@ -34,16 +34,26 @@ T.AbstractButton {
         border.width: pill.visualFocus ? 2 : 0
         border.color: "white"
     }
+    Rectangle {
+        x: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: 8
+        height: 8
+        radius: 4
+        visible: Fidelity.verdict.length > 0
+        color: Fidelity.color(Fidelity.verdict)
+    }
     contentItem: Label {
         id: label
-        leftPadding: 12
+        leftPadding: Fidelity.verdict ? 28 : 12
         rightPadding: 12
         verticalAlignment: Text.AlignVCenter
         small: true
         text: pill.parts.slice(0, pill.room > 260 ? 4 : 2).join("  ·  ")
     }
     Tip {
-        text: Actions.tip("panel-fidelity")
+        text: [Actions.tip("panel-fidelity"), ...(Fidelity.verdict ? [Fidelity.title(), ...(film.fidelity.findings ?? [])
+            .filter(finding => finding.level !== "note").map(finding => `• ${Fidelity.words(finding).title}`)] : [])].join("\n")
         visible: pill.hovered && !pill.down
     }
 }

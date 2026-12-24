@@ -66,8 +66,9 @@ impl PresentClock {
         if self.refresh > 0 { 1e9 / self.refresh as f64 } else { 0.0 }
     }
 
+    /// How many frames of the film there have been, and how many of them have not lasted what they should.
     /// `film_rate`: frames per second of the film, to know which durations are right.
-    pub fn report(&self, film_rate: f64) -> Value {
+    pub fn frames(&self, film_rate: f64) -> (u64, u64) {
         let ideal = if film_rate > 0.0 { self.refresh_rate() / film_rate } else { 0.0 };
         // Almost a multiple, like 23.976 at 48 Hz, is played as the multiple.
         let right = if (ideal - ideal.round()).abs() < 0.01 {
@@ -75,13 +76,17 @@ impl PresentClock {
         } else {
             ideal.floor()..=ideal.ceil()
         };
-        let frames: u64 = self.durations.values().sum();
-        let off: u64 = self
-            .durations
-            .iter()
-            .filter(|(length, _)| !right.contains(&(**length as f64)))
-            .map(|(_, count)| count)
-            .sum();
+        let off = self.durations.iter().filter(|(length, _)| !right.contains(&(**length as f64)));
+        (self.durations.values().sum(), off.map(|(_, count)| count).sum())
+    }
+
+    /// Commits that have been seen, and how many of them without composition.
+    pub fn commits(&self) -> (u64, u64) {
+        (self.commits, self.direct)
+    }
+
+    pub fn report(&self, film_rate: f64) -> Value {
+        let (frames, off) = self.frames(film_rate);
         let (count, sum, squares) = self.delays;
         let mean = if count > 0 { sum / count as f64 } else { 0.0 };
         let deviation = if count > 0 { (squares / count as f64 - mean * mean).max(0.0).sqrt() } else { 0.0 };

@@ -53,6 +53,10 @@ pub enum Request {
     Cover {
         part: f64,
     },
+    /// Plasma is making the screen warmer, in kelvin, or no longer.
+    NightLight {
+        temperature: Option<f64>,
+    },
     /// One of the list.
     Play {
         index: usize,
