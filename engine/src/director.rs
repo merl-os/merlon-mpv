@@ -7,7 +7,7 @@ use crate::{
     awake::Awake,
     fidelity::{Facts, Sound, bits, nits},
     history::History,
-    mpv::{Event, Mpv},
+    mpv::{Event, Mpv, NO_SCRIPTS},
     output::{DisplayColor, FilmColor, OutputColor, SDR_WHITE, sdr_curve},
     player::Message,
     playlist::Playlist,
@@ -222,18 +222,8 @@ impl Director {
             ("idle", "yes"),
             ("terminal", "yes"),
             ("msg-level", "all=warn"),
-            ("osc", "no"),
             ("osd-level", "0"),
             ("input-default-bindings", "no"),
-            // The scripts that mpv has inside: here there is already an interface.
-            ("load-stats-overlay", "no"),
-            ("load-console", "no"),
-            ("load-auto-profiles", "no"),
-            ("load-select", "no"),
-            ("load-positioning", "no"),
-            ("load-commands", "no"),
-            ("load-context-menu", "no"),
-            ("ytdl", "no"),
             ("gpu-shader-cache-dir", &shaders),
             ("profile", "high-quality"),
             ("hwdec", "auto-safe"),
@@ -251,7 +241,7 @@ impl Director {
         ];
         let chosen = settings.settings.mpv_options();
         let set = |name: &str, value: &str| mpv.set(name, value).map_err(|error| format!("{name}={value}: {error}"));
-        for (name, value) in own {
+        for (name, value) in own.into_iter().chain(NO_SCRIPTS) {
             set(name, value)?;
         }
         for (name, value) in &chosen {

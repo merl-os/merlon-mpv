@@ -78,6 +78,19 @@ unsafe fn value(node: &sys::mpv_node) -> Value {
     }
 }
 
+/// Without the scripts that mpv has inside: here there is already an interface, and each one is a thread.
+pub const NO_SCRIPTS: [(&str, &str); 9] = [
+    ("osc", "no"),
+    ("load-stats-overlay", "no"),
+    ("load-console", "no"),
+    ("load-auto-profiles", "no"),
+    ("load-select", "no"),
+    ("load-positioning", "no"),
+    ("load-commands", "no"),
+    ("load-context-menu", "no"),
+    ("ytdl", "no"),
+];
+
 /// One player. All of the client API can be used from any thread.
 pub struct Mpv(*mut sys::mpv_handle);
 

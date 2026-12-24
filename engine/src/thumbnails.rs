@@ -4,7 +4,7 @@
 
 use crate::{
     fidelity::nits,
-    mpv::{Mpv, check, sys},
+    mpv::{Mpv, NO_SCRIPTS, check, sys},
     output::SDR_WHITE,
 };
 use std::{
@@ -180,8 +180,6 @@ impl Artist {
             ("sub-auto", "no"),
             ("audio-file-auto", "no"),
             ("cover-art-auto", "no"),
-            ("ytdl", "no"),
-            ("load-scripts", "no"),
             ("osd-level", "0"),
             ("hr-seek", "no"),
             ("cache", "no"),
@@ -193,7 +191,10 @@ impl Artist {
             ("vd-lavc-skiploopfilter", "all"),
             ("vd-lavc-fast", "yes"),
             ("sws-scaler", "bilinear"),
-        ] {
+        ]
+        .into_iter()
+        .chain(NO_SCRIPTS)
+        {
             // An option that this mpv does not have is not needed for it to work.
             if let Err(error) = mpv.set(name, value) {
                 eprintln!("mediaplayer: thumbnails: {name}: {error}");
