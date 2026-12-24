@@ -51,7 +51,8 @@ scripts/dev.sh install      # for this user only, in ~/.local
 scripts/dev.sh uninstall
 ```
 
-This way it carries its own mpv, libplacebo and FFmpeg, about 60 MB in all, and plays the usual formats whatever the system has.
+This way it carries its own mpv, libplacebo and FFmpeg, about 60 MB in all, and plays the usual formats whatever
+the system has.
 
 For a distribution, `scripts/dev.sh rpm` builds the package and `scripts/rpmtest.sh <folder>` checks it without
 installing anything on the system. The package carries mpv and libplacebo, because the first mpv whose library
@@ -69,8 +70,9 @@ mediaplayer -o tone-mapping=bt.2390 film.mkv  # any option of mpv
 
 `scripts/fidelity.sh` checks it in an isolated session, in about a minute, without touching yours:
 
-- No value of a 10-bit test chart changes by more than about one level of 1023 (0.98 in HDR, on a screen that can
-  show the whole film; 1.04 in SDR). mpv keeps its intermediate work in 16-bit floats, and that is what it costs.
+- No value of a 10-bit test chart changes by more than about one level of 1023: from 0.95 to 1.01 in HDR, on a
+  screen that can show the whole film, and from 1.03 to 1.09 in SDR, in four runs of each. mpv keeps its
+  intermediate work in 16-bit floats, and that is what it costs.
 - 239 frames of a 4K HDR film at 24 fps on a 60 Hz screen, with and without the controls: all of them on time.
 - Compared with `mpv --vo=gpu-next`, the picture is the same: see `PLAN.md` (in Spanish), with the measurements
   and the reasons behind each decision.
