@@ -9,7 +9,7 @@ Column {
     readonly property var plain: text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 
     padding: 18
-    topPadding: 2
+    topPadding: 10
     spacing: 2
 
     TextField {

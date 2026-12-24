@@ -179,7 +179,7 @@ impl Store {
             return Err(self.mistake.clone().unwrap_or_default());
         };
         let written = toml_edit::ser::to_document(&self.settings).map_err(|error| error.to_string())?;
-        document[name] = written.get(name).cloned().unwrap_or(Item::None);
+        put(document, name, written.get(name).cloned().unwrap_or(Item::None));
         write(&self.path, document.to_string().as_bytes()).map_err(|error| error.to_string())?;
         self.modified = modified(&self.path);
         Ok(())
@@ -187,6 +187,41 @@ impl Store {
 
     pub fn path(&self) -> &std::path::Path {
         &self.path
+    }
+}
+
+/// Without how it is written: spaces, quotes and comments.
+fn words(item: &Item) -> Option<Vec<&str>> {
+    item.as_str().map(|text| vec![text]).or_else(|| item.as_array()?.iter().map(|value| value.as_str()).collect())
+}
+
+/// Lists of names, such as that of the keys, go in a section of their own, and only what is different in it is
+/// written.
+fn put(document: &mut DocumentMut, name: &str, value: Item) {
+    let new = match value.into_table() {
+        Ok(new) => new,
+        Err(value) => {
+            document[name] = value;
+            return;
+        }
+    };
+    let section = document.entry(name).or_insert_with(toml_edit::table);
+    let Some(old) = section.as_table_like_mut() else {
+        *section = Item::Table(new);
+        return;
+    };
+    let gone: Vec<_> = old.iter().map(|(key, _)| key.to_owned()).filter(|key| !new.contains_key(key)).collect();
+    for key in gone {
+        old.remove(&key);
+    }
+    for (key, value) in &new {
+        match old.get_mut(key) {
+            Some(before) if words(before) == words(value) => {}
+            Some(before) => *before = value.clone(),
+            None => {
+                old.insert(key, value.clone());
+            }
+        }
     }
 }
 
@@ -227,6 +262,23 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains("# mine") && text.contains("# just in case") && text.contains("sub-font"), "{text}");
         assert_eq!(Store::load(path).settings.tone_mapping, "bt.2390");
+    }
+
+    #[test]
+    fn keys_go_in_their_section() {
+        let path = file("keys", "deband = true\n\n[keys]\n# with the thumb\nmute = [ 'N' ] # mine\nopen = [\"P\"]\n");
+        let mut store = Store::load(path.clone());
+        store.set("keys", &json!({ "mute": ["N"], "go-to": ["M", "G"] })).unwrap();
+        store.set("interpolation", &json!(true)).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# with the thumb\nmute = [ 'N' ] # mine\ngo-to = [\"M\", \"G\"]\n"), "{text}");
+        assert!(!text.contains("open"), "{text}");
+        assert_eq!(Store::load(path).settings, store.settings);
+
+        let path = file("no-keys", "");
+        let mut store = Store::load(path.clone());
+        store.set("keys", &json!({ "mute": ["N"] })).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "[keys]\nmute = [\"N\"]\n");
     }
 
     #[test]
