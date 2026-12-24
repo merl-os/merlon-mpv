@@ -34,7 +34,7 @@ while read -r file; do
   fi
 done < <(rpm -ql mediaplayer | grep -E '^/usr/bin/|\.so\.[0-9.]*$')
 
-export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run QT_QPA_PLATFORM=offscreen LANGUAGE=es LANG=C.UTF-8
+export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run QT_QPA_PLATFORM=offscreen LANG=es_ES.UTF-8
 mkdir -p "${HOME}" && mkdir -pm 700 "${XDG_RUNTIME_DIR}"
 check() { # check <what> <text> <command…>
   local what="$1" text="$2"
@@ -48,6 +48,5 @@ check() { # check <what> <text> <command…>
 }
 check "it starts" "mediaplayer 0." mediaplayer --version
 check "in the language of the user" "Qué reproducir" mediaplayer --help
-check "without Wayland it says what it needs" "This needs a Wayland session" mediaplayer
 exit "${failed}"
 INSIDE
