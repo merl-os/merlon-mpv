@@ -667,7 +667,7 @@ impl Director {
             lost_in_all: 0,
             drawn_width: number(&frame, "w") - number(&frame, "ml") - number(&frame, "mr"),
             drawn_height: number(&frame, "h") - number(&frame, "mt") - number(&frame, "mb"),
-            scaler: get("scale"),
+            scaler: String::new(),
             tone_mapping: get("tone-mapping"),
             milliseconds: time / 1e6,
             renderer: drawing.renderer,
@@ -698,6 +698,9 @@ impl Director {
             passthrough: get("audio-out-params/format").starts_with("spdif"),
             sound_speed: self.mpv.number("audio-speed-correction").unwrap_or(1.0),
         };
+        // There is another one for making it smaller, unless it is told to be the same.
+        let smaller = facts.drawn_width < facts.width || facts.drawn_height < facts.height;
+        facts.scaler = Some(get("dscale")).filter(|scaler| smaller && !scaler.is_empty()).unwrap_or(get("scale"));
         let (counted, lost) = self.count(rate * facts.speed);
         (facts.lost, facts.lost_in_all) = (counted.lost, lost);
         (facts.frames, facts.late) = (counted.frames, counted.late);

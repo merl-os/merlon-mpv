@@ -93,6 +93,7 @@ Item {
             width: flick.width - 12
             // By its name: it stays while the panel fades.
             source: panel.page ? `${panel.page.charAt(0).toUpperCase()}${panel.page.slice(1)}Panel.qml` : source
+            onSourceChanged: flick.contentY = 0
         }
     }
     ThinScrollBar {
