@@ -57,6 +57,11 @@ impl Director {
                 let how = if quick { "absolute+keyframes" } else { "absolute+exact" };
                 self.ask(NOTHING, &["seek", &format!("{to:.6}"), how]);
             }
+            Request::Peek { at } => {
+                if self.settings.settings.thumbnails {
+                    self.thumbnails.peek(at);
+                }
+            }
             Request::Set { name, value } => self.set(&name, &value),
             Request::Choose { name, value } => self.choose(&kebab(&name), &value),
             Request::Bind { action, keys } => {

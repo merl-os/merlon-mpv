@@ -82,20 +82,29 @@ Page {
                         Rectangle {
                             x: 14
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 48
-                            height: 48
-                            radius: 6
+                            width: 92
+                            height: 56
+                            radius: 4
                             color: Qt.alpha(Look.accent, 0.16)
                             Glyph {
+                                visible: !face.visible
                                 anchors.centerIn: parent
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 name: "video"
                                 color: Look.accent
                             }
+                            Image {
+                                id: face
+                                anchors.fill: parent
+                                visible: status === Image.Ready
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectCrop
+                                source: card.modelData.face ? host.url(card.modelData.face) : ""
+                            }
                         }
                         Column {
-                            x: 76
+                            x: 120
                             width: parent.width - x - 40
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 3

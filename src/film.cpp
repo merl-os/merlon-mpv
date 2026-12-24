@@ -34,6 +34,7 @@ Film::Film(QObject *parent)
         {u"display"_s, empty},
         {u"duration"_s, 0.0},
         {u"eofReached"_s, false},
+        {u"face"_s, {}},
         {u"fidelity"_s, empty},
         {u"gamma"_s, 0},
         {u"hue"_s, 0},
@@ -62,6 +63,7 @@ Film::Film(QObject *parent)
         {u"subPos"_s, 100.0},
         {u"subScale"_s, 1.0},
         {u"subVisibility"_s, true},
+        {u"thumbnail"_s, empty},
         {u"timePos"_s, 0.0},
         {u"title"_s, QString()},
         {u"trackList"_s, none},
@@ -87,6 +89,23 @@ void Film::tell(const QByteArray &message)
             receive(message);
         },
         Qt::QueuedConnection);
+}
+
+void Film::show(const QImage &thumbnail)
+{
+    QMetaObject::invokeMethod(
+        this,
+        [this, thumbnail] {
+            m_thumbnail = thumbnail;
+            // With another number, for QML to ask for it again.
+            insert(u"thumbnail"_s, QVariantMap{{u"number"_s, ++m_shown}, {u"width"_s, thumbnail.width()}, {u"height"_s, thumbnail.height()}});
+        },
+        Qt::QueuedConnection);
+}
+
+QImage Film::thumbnail() const
+{
+    return m_thumbnail;
 }
 
 void Film::receive(const QByteArray &message)

@@ -222,6 +222,11 @@ Page {
             Option { name: "details" }
         }
         SettingRow {
+            title: i18nc("@option:check", "Pictures over the seek bar")
+            description: i18nc("@info", "Of where the mouse points, if the video is on this computer.")
+            Option { name: "thumbnails" }
+        }
+        SettingRow {
             title: i18nc("@label", "Hide the controls after")
             Seconds { name: "hideAfter"; usual: 2.5; step: 0.5; to: 30 }
         }

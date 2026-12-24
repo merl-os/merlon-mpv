@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <QImage>
 #include <QJsonObject>
 #include <QQmlPropertyMap>
 
@@ -20,6 +21,9 @@ public:
     void setEngine(Engine *engine);
     /** From the thread of the engine. */
     void tell(const QByteArray &message);
+    void show(const QImage &thumbnail);
+    /** The last one, for the image provider. */
+    QImage thumbnail() const;
 
     Q_INVOKABLE void ask(const QJsonObject &request);
     /** Something of mpv, for this film. */
@@ -36,4 +40,6 @@ private:
     void receive(const QByteArray &message);
 
     Engine *m_engine = nullptr;
+    QImage m_thumbnail;
+    int m_shown = 0;
 };

@@ -30,6 +30,10 @@ pub enum Request {
         #[serde(default)]
         quick: bool,
     },
+    /// A small picture of that second, for the seek bar.
+    Peek {
+        at: f64,
+    },
     /// Something of mpv, until the end of the film or of the program.
     Set {
         name: String,

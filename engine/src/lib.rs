@@ -21,28 +21,41 @@ mod playlist;
 mod request;
 mod screens;
 mod settings;
+mod thumbnails;
 mod video;
 
 use player::Player;
 use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
+    os::unix::ffi::OsStrExt,
     panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
     ptr::null_mut,
+    sync::Arc,
 };
+use thumbnails::{Give, Picture};
 use video::Geometry;
 
 type Tell = unsafe extern "C" fn(*mut c_void, *const c_char);
 
-struct Listener(Tell, *mut c_void);
+struct Listener(Tell, Give, *mut c_void);
 
 // SAFETY: engine.h warns that it is called from another thread.
 unsafe impl Send for Listener {}
+unsafe impl Sync for Listener {}
 
 impl Listener {
     fn tell(&self, message: &str) {
         let message = CString::new(message).unwrap_or_default();
         // SAFETY: both come together from the same caller.
-        unsafe { (self.0)(self.1, message.as_ptr()) }
+        unsafe { (self.0)(self.2, message.as_ptr()) }
+    }
+
+    fn give(&self, picture: &Picture) {
+        let file = picture.file.as_deref().unwrap_or(Path::new(""));
+        let file = CString::new(file.as_os_str().as_bytes()).unwrap_or_default();
+        // SAFETY: as in `tell`, and there are four bytes for each pixel.
+        unsafe { (self.1)(self.2, file.as_ptr(), picture.pixels.as_ptr(), picture.size.0, picture.size.1) }
     }
 }
 
@@ -70,6 +83,7 @@ pub unsafe extern "C" fn engine_create(
     options: *const *const c_char,
     count: usize,
     tell: Tell,
+    give: Give,
     data: *mut c_void,
 ) -> *mut Player {
     guard(null_mut(), || {
@@ -80,8 +94,12 @@ pub unsafe extern "C" fn engine_create(
                 None => (option, "yes".into()),
             })
             .collect();
-        let listener = Listener(tell, data);
-        match unsafe { Player::new(display, parent, &options, move |message| listener.tell(&message.to_string())) } {
+        let listener = Arc::new(Listener(tell, give, data));
+        let tell = {
+            let listener = listener.clone();
+            move |message: &serde_json::Value| listener.tell(&message.to_string())
+        };
+        match unsafe { Player::new(display, parent, &options, tell, move |picture| listener.give(picture)) } {
             Ok(player) => Box::into_raw(Box::new(player)),
             Err(error) => {
                 eprintln!("mediaplayer: {error}");

@@ -44,14 +44,25 @@ struct Content {
 
 pub struct History {
     path: PathBuf,
+    /// Folder of the pictures.
+    faces: PathBuf,
     content: Content,
     changed: bool,
 }
 
 impl History {
-    pub fn load(path: PathBuf) -> Self {
+    pub fn load(path: PathBuf, faces: PathBuf) -> Self {
         let content = fs::read(&path).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
-        Self { path, content, changed: false }
+        Self { path, faces, content, changed: false }
+    }
+
+    /// The picture of a film, whether there is one or not. FNV-1a, because its name must not depend on the
+    /// version of Rust.
+    pub fn face(&self, film: &str) -> PathBuf {
+        let hash = film
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3));
+        self.faces.join(format!("{hash:016x}.jpg"))
     }
 
     pub fn find(&self, path: &str) -> Option<&Seen> {
@@ -61,12 +72,23 @@ impl History {
     pub fn put(&mut self, seen: Seen) {
         self.content.seen.retain(|other| other.path != seen.path);
         self.content.seen.insert(0, seen);
-        self.content.seen.truncate(KEPT);
+        for old in self.content.seen.split_off(self.content.seen.len().min(KEPT)) {
+            let _ = fs::remove_file(self.face(&old.path));
+        }
         self.changed = true;
     }
 
     pub fn forget(&mut self, path: Option<&str>) {
-        self.content.seen.retain(|seen| path.is_some_and(|path| seen.path != path));
+        match path {
+            Some(path) => {
+                self.content.seen.retain(|seen| seen.path != path);
+                let _ = fs::remove_file(self.face(path));
+            }
+            None => {
+                self.content.seen.clear();
+                let _ = fs::remove_dir_all(&self.faces);
+            }
+        }
         self.changed = true;
     }
 
@@ -92,6 +114,7 @@ impl History {
                     "title": seen.title,
                     "position": seen.resume().unwrap_or(0.0),
                     "duration": seen.duration,
+                    "face": Some(self.face(&seen.path)).filter(|face| face.exists()),
                     "folder": Path::new(&seen.path).parent().and_then(Path::file_name).map(|name| name.to_string_lossy()),
                 })
             })
@@ -126,15 +149,26 @@ mod tests {
 
     #[test]
     fn the_last_goes_first_and_only_once() {
-        let path = std::env::temp_dir().join(format!("mediaplayer-history-{}/history.json", std::process::id()));
-        let mut history = History::load(path.clone());
+        let folder = std::env::temp_dir().join(format!("mediaplayer-history-{}", std::process::id()));
+        let (path, faces) = (folder.join("history.json"), folder.join("faces"));
+        let mut history = History::load(path.clone(), faces.clone());
         for name in ["a", "b", "a"] {
             history.put(seen(name, 100.0));
         }
         history.set_volume(40.0);
         history.save();
-        let again = History::load(path);
+        let mut again = History::load(path, faces.clone());
         assert_eq!(again.content.seen.iter().map(|seen| seen.path.as_str()).collect::<Vec<_>>(), ["a", "b"]);
         assert_eq!(again.volume(), 40.0);
+
+        // Its picture goes with it.
+        for name in ["a", "b"] {
+            write(&again.face(name), b"picture").unwrap();
+        }
+        assert_ne!(again.face("a"), again.face("b"));
+        again.forget(Some("a"));
+        assert!(!again.face("a").exists() && again.face("b").exists());
+        again.forget(None);
+        assert!(!faces.exists());
     }
 }

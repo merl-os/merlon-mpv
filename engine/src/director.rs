@@ -14,6 +14,7 @@ use crate::{
     request::Request,
     screens::Screens,
     settings::{Settings, Store, folder},
+    thumbnails::Thumbnails,
     video::{Notice, Size, VideoSurface},
 };
 use serde_json::{Map, Value, json};
@@ -187,6 +188,7 @@ pub struct Director {
     /// Until then the pace says nothing.
     settled: Instant,
 
+    pub thumbnails: Thumbnails,
     awake: Option<Awake>,
     pub capture: Option<PathBuf>,
     measure: Option<Measure>,
@@ -205,7 +207,8 @@ impl Director {
             Some(other) => return Err(format!("{SDR_GAMMA}={other}: keep or convert").into()),
         };
         let settings = Store::load(folder("XDG_CONFIG_HOME", ".config").join("settings.toml"));
-        let history = History::load(folder("XDG_STATE_HOME", ".local/state").join("history.json"));
+        let faces = folder("XDG_CACHE_HOME", ".cache").join("faces");
+        let history = History::load(folder("XDG_STATE_HOME", ".local/state").join("history.json"), faces);
         let volume = history.volume().to_string();
         // Without it the first second of each film is lost compiling them.
         let shaders = folder("XDG_CACHE_HOME", ".cache").join("shaders");
@@ -274,7 +277,13 @@ impl Director {
         })
     }
 
-    pub fn new(mpv: Arc<Mpv>, video: Arc<VideoSurface>, started: Started, tell: Box<dyn Fn(&Value) + Send>) -> Self {
+    pub fn new(
+        mpv: Arc<Mpv>,
+        video: Arc<VideoSurface>,
+        started: Started,
+        thumbnails: Thumbnails,
+        tell: Box<dyn Fn(&Value) + Send>,
+    ) -> Self {
         let awake = Awake::new(video.connection(), video.window())
             .inspect_err(|error| eprintln!("mediaplayer: the screen may go off: {error}"))
             .ok();
@@ -316,6 +325,7 @@ impl Director {
             night_light: None,
             judged: None,
             counted: VecDeque::new(),
+            thumbnails,
             settled: Instant::now(),
             awake,
             capture: None,
@@ -355,13 +365,14 @@ impl Director {
                         return;
                     }
                     Message::Ask(request) => {
-                        // Whatever is changed, the verdict is seen at once. These two come by the dozen.
-                        if !matches!(request, Request::Seek { .. } | Request::Cover { .. }) {
+                        // Whatever is changed, the verdict is seen at once. These come by the dozen.
+                        if !matches!(request, Request::Seek { .. } | Request::Cover { .. } | Request::Peek { .. }) {
                             self.judged = None;
                         }
                         self.answer(request);
                     }
                     Message::Video(notice) => self.notice(notice),
+                    Message::Face => self.tell_face(),
                 }
             }
             if self.start_by.is_some_and(|by| Instant::now() > by) {
@@ -371,6 +382,26 @@ impl Director {
             self.stay_awake();
             self.keep_judging();
         }
+    }
+
+    /// The picture that a film is remembered with.
+    fn make_face(&self) {
+        let picture = self.tracks.iter().any(|track| track.kind == "video" && track.selected);
+        if let Some(film) = &self.film
+            && self.settings.settings.remember
+            && picture
+            && !film.path.contains("://")
+        {
+            let face = self.history.face(&film.path);
+            if !face.exists() {
+                self.thumbnails.face(face);
+            }
+        }
+    }
+
+    fn tell_face(&self) {
+        let face = self.film.as_ref().map(|film| self.history.face(&film.path)).filter(|face| face.exists());
+        self.tell(&json!({ "face": face }));
     }
 
     /// Once the first frame is there, the film goes.
@@ -396,6 +427,8 @@ impl Director {
         match event {
             Event::StartFile => {
                 self.film = self.loading.take();
+                self.thumbnails.of(self.film.as_ref().map(|film| film.path.as_str()));
+                self.tell_face();
                 self.ended = false;
                 self.set_audio_delay(0.0);
                 // Until it is known what this film is.
@@ -408,6 +441,7 @@ impl Director {
                 self.look_at_the_film();
                 self.settle();
                 self.judged = None;
+                self.make_face();
                 if self.starting.is_some() {
                     self.start_by = Some(Instant::now() + START_WITHIN);
                 }
@@ -424,6 +458,7 @@ impl Director {
                 self.film = None;
                 if self.loading.is_none() {
                     self.start();
+                    self.thumbnails.of(None);
                 }
                 if let Some(error) = error {
                     self.event("error", json!({ "kind": "film", "text": error, "path": self.playlist.current() }));

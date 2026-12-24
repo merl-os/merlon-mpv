@@ -20,7 +20,9 @@
 #include <QJsonDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QQuickStyle>
+#include <QSaveFile>
 #include <QTimer>
 #include <qguiapplication_platform.h>
 #include <qpa/qplatformwindow_p.h>
@@ -39,6 +41,43 @@ QJsonArray paths(const QStringList &arguments, const QString &folder)
         paths.append(Window::path(QUrl::fromUserInput(argument, folder, QUrl::AssumeLocalFile)));
     }
     return paths;
+}
+
+/** "image://thumbnail/…", whatever it is: the last one that the engine has given. */
+class Thumbnail : public QQuickImageProvider
+{
+public:
+    explicit Thumbnail(const Film *film)
+        : QQuickImageProvider(Image)
+        , m_film(film)
+    {
+    }
+
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        const QImage image = m_film->thumbnail();
+        *size = image.size();
+        return image;
+    }
+
+private:
+    const Film *m_film;
+};
+
+/** From a thread of the engine. */
+void take(void *film, const char *file, const unsigned char *pixels, int width, int height)
+{
+    const QImage image(pixels, width, height, width * 4, QImage::Format_RGBX8888);
+    const QString path = QFile::decodeName(file);
+    if (path.isEmpty()) {
+        static_cast<Film *>(film)->show(image.copy());
+        return;
+    }
+    QDir().mkpath(QFileInfo(path).path());
+    QSaveFile saved(path);
+    if (!saved.open(QIODevice::WriteOnly) || !image.save(&saved, "JPG", 88) || !saved.commit()) {
+        qWarning().noquote() << path << saved.errorString();
+    }
 }
 
 /** For the tests: writes what the engine tells, and quits when it has what was asked for. */
@@ -151,7 +190,7 @@ int main(int argc, char *argv[])
         static_cast<Film *>(film)->tell(message);
     };
     std::unique_ptr<Engine, decltype(&engine_destroy)> engine(
-        engine_create(wayland->display(), native->surface(), pointers.constData(), pointers.size(), tell, &film),
+        engine_create(wayland->display(), native->surface(), pointers.constData(), pointers.size(), tell, take, &film),
         engine_destroy);
     if (!engine) {
         return 1;
@@ -166,6 +205,7 @@ int main(int argc, char *argv[])
     over.setColor(Qt::transparent);
     over.setResizeMode(QQuickView::SizeRootObjectToView);
     KLocalization::setupLocalizedContext(over.engine());
+    over.engine()->addImageProvider(u"thumbnail"_s, new Thumbnail(&film));
     over.rootContext()->setContextProperty(u"film"_s, &film);
     over.rootContext()->setContextProperty(u"host"_s, &window);
     over.rootContext()->setContextProperty(u"nightLight"_s, new NightLight(&film));

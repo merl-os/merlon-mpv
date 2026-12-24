@@ -233,12 +233,17 @@ QVariantMap MprisPlayer::metadata() const
         return {{u"mpris:trackid"_s, QVariant::fromValue(QDBusObjectPath(u"/org/mpris/MediaPlayer2/TrackList/NoTrack"_s))}};
     }
     const QString path = m_film->value(u"path"_s).toString();
-    return {
+    const QString face = m_film->value(u"face"_s).toString();
+    QVariantMap metadata = {
         {u"mpris:trackid"_s, QVariant::fromValue(track())},
         {u"mpris:length"_s, qlonglong(m_film->value(u"duration"_s).toDouble() * s_second)},
         {u"xesam:title"_s, m_film->value(u"title"_s).toString()},
         {u"xesam:url"_s, path.startsWith(u'/') ? QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded) : path},
     };
+    if (!face.isEmpty()) {
+        metadata.insert(u"mpris:artUrl"_s, QUrl::fromLocalFile(face).toString(QUrl::FullyEncoded));
+    }
+    return metadata;
 }
 
 double MprisPlayer::volume() const

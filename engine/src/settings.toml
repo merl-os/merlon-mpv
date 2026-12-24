@@ -42,6 +42,8 @@
 # play-folder = false
 # What is being seen (4K, HDR10…) next to the controls.
 # details = true
+# A small picture of where the mouse points in the seek bar. Only of files of this computer.
+# thumbnails = true
 # Seconds without moving the mouse for the controls to go.
 # hide-after = 2.5
 

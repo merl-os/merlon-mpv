@@ -40,6 +40,8 @@ pub struct Settings {
     /// Go on with the next one of the folder.
     pub play_folder: bool,
     pub details: bool,
+    /// Over the seek bar.
+    pub thumbnails: bool,
     /// Seconds without moving the mouse for the controls to go.
     pub hide_after: f64,
     pub pictures: Option<PathBuf>,
@@ -72,6 +74,7 @@ impl Default for Settings {
             remember: true,
             play_folder: false,
             details: true,
+            thumbnails: true,
             hide_after: 2.5,
             pictures: None,
             keys: BTreeMap::new(),

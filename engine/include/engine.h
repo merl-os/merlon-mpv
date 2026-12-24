@@ -16,9 +16,15 @@ typedef struct Engine Engine;
    a thread of the engine; the text is only valid inside. */
 typedef void (*EngineTell)(void *data, const char *message);
 
+/* A small picture of the film: red, green, blue and nothing, in four bytes, without gaps between the lines.
+   `file`: where it has to be kept, as a JPEG, or empty if it is for the seek bar. Also from a thread of the
+   engine, and all of it only valid inside. */
+typedef void (*EngineGive)(void *data, const char *file, const unsigned char *pixels, int width, int height);
+
 /* The film goes in a surface under `parent`; both must outlive the engine. `options`: "name=value", of mpv,
    over everything that is in the settings. Null if it cannot be. It needs the locale for numbers to be C. */
-Engine *engine_create(struct wl_display *display, struct wl_surface *parent, const char *const *options, size_t count, EngineTell tell, void *data);
+Engine *engine_create(struct wl_display *display, struct wl_surface *parent, const char *const *options, size_t count, EngineTell tell,
+                      EngineGive give, void *data);
 void engine_destroy(Engine *engine);
 
 /* What is wanted, as a JSON object like {"do": "open", "paths": […]}. They all are in engine/src/request.rs. */

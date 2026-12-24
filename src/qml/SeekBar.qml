@@ -130,19 +130,46 @@ Item {
     }
     Rectangle {
         id: tip
-        readonly property string chapter: bar.chapterAt(area.pointed)
+        readonly property real at: area.pressed ? area.target : area.pointed
+        readonly property string chapter: bar.chapterAt(at)
+        // Of this time that the mouse is here, and not of the previous one.
+        property bool pictured: false
+        readonly property bool shown: area.containsMouse || area.pressed
+        onShownChanged: pictured = false
+        onAtChanged: {
+            if (shown) {
+                film.ask({ do: "peek", at });
+            }
+        }
+        Connections {
+            target: film
+            function onThumbnailChanged(): void {
+                tip.pictured = tip.shown;
+            }
+        }
         x: Math.max(0, Math.min(bar.width - width, area.mouseX - width / 2))
         y: -height - 8
-        width: Math.max(time.implicitWidth, Math.min(240, name.implicitWidth)) + 20
-        height: texts.height + 12
-        visible: area.containsMouse || area.pressed
+        width: picture.visible ? picture.width + 8 : Math.max(time.implicitWidth, Math.min(240, name.implicitWidth)) + 20
+        height: texts.height + (picture.visible ? picture.height + 14 : 12)
+        visible: shown
         radius: 4
         color: Look.raised
         border.width: 1
         border.color: Look.raisedLine
+        Image {
+            id: picture
+            x: 4
+            y: 4
+            // At the size of most of the screens of today, one of its pixels is one of the screen.
+            width: 200
+            height: Math.round(width * (film.thumbnail.height ?? 0) / Math.max(1, film.thumbnail.width ?? 0))
+            visible: tip.pictured
+            cache: false
+            source: film.thumbnail.number ? `image://thumbnail/${film.thumbnail.number}` : ""
+        }
         Column {
             id: texts
-            y: 6
+            y: picture.visible ? picture.height + 8 : 6
             width: parent.width
             Label {
                 id: name
@@ -157,7 +184,7 @@ Item {
                 id: time
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.features: { "tnum": 1 }
-                text: Format.time(area.pressed ? area.target : area.pointed)
+                text: Format.time(tip.at)
             }
         }
     }

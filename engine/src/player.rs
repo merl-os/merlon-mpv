@@ -5,6 +5,7 @@ use crate::{
     director::Director,
     mpv::Mpv,
     request::Request,
+    thumbnails::{Picture, Thumbnails},
     video::{Geometry, Notice, VideoSurface},
 };
 use serde_json::Value;
@@ -18,6 +19,8 @@ use std::{
 pub enum Message {
     Video(Notice),
     Ask(Request),
+    /// The picture of a film has been kept.
+    Face,
     Quit,
 }
 
@@ -38,6 +41,7 @@ impl Player {
         parent: *mut c_void,
         options: &[(String, String)],
         tell: impl Fn(&Value) + Send + 'static,
+        give: impl Fn(&Picture) + Send + 'static,
     ) -> Result<Self, Box<dyn Error>> {
         let mpv = Arc::new(Mpv::new().ok_or("mpv does not start")?);
         let started = Director::set_up(&mpv, options)?;
@@ -52,7 +56,17 @@ impl Player {
         };
         // SAFETY: promised by the caller.
         let video = Arc::new(unsafe { VideoSurface::new(display, parent, mpv.clone(), notify)? });
-        let director = Director::new(mpv.clone(), video.clone(), started, Box::new(tell));
+        let thumbnails = {
+            let (mpv, messages) = (mpv.clone(), messages.clone());
+            Thumbnails::new(move |picture| {
+                give(picture);
+                if picture.file.is_some() {
+                    let _ = messages.send(Message::Face);
+                    mpv.wake();
+                }
+            })?
+        };
+        let director = Director::new(mpv.clone(), video.clone(), started, thumbnails, Box::new(tell));
         let thread = std::thread::Builder::new().name("player".into()).spawn(move || director.run(&received))?;
         Ok(Self { mpv, video, messages, thread: Some(thread) })
     }
