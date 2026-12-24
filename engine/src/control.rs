@@ -385,7 +385,7 @@ impl Director {
                 self.osd("loop-film", on);
             }
 
-            "on-top" => match crate::on_top::toggle(self.video.connection()) {
+            "on-top" => match crate::on_top::toggle(self.video.for_player()) {
                 Ok(above) => self.osd("on-top", above),
                 Err(error) => self.event("error", json!({ "kind": "on-top", "text": error.to_string() })),
             },

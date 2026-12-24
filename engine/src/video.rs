@@ -133,7 +133,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub struct VideoSurface {
     shared: Arc<Shared>,
+    /// Only the drawing thread waits for events on it. If two threads did, one could take what the other is
+    /// about to wait for, and that one would wait forever: wayland-client looks at its queue first, and then
+    /// gets ready to read.
     connection: Connection,
+    /// The same one for the compositor, for the thread of the player.
+    for_player: Connection,
+    /// In that one.
     parent: WlSurface,
     subsurface: WlSubsurface,
     thread: Option<JoinHandle<()>>,
@@ -149,12 +155,14 @@ impl VideoSurface {
         notify: impl Fn(Notice) + Send + 'static,
     ) -> Result<Self, Box<dyn Error>> {
         // SAFETY: promised by the caller.
-        let (connection, parent) = unsafe {
+        let connect = || unsafe {
             let connection = Connection::from_backend(Backend::from_foreign_display(display.cast()));
             let parent = ObjectId::from_ptr(WlSurface::interface(), parent.cast())?;
             let parent = WlSurface::from_id(&connection, parent)?;
-            (connection, parent)
+            Ok::<_, Box<dyn Error>>((connection, parent))
         };
+        let (connection, parent) = connect()?;
+        let (for_player, parent_for_player) = connect()?;
         let descriptor = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         if descriptor < 0 {
             return Err(std::io::Error::last_os_error().into());
@@ -237,7 +245,8 @@ impl VideoSurface {
             skipped: false,
         };
         let thread = std::thread::Builder::new().name("video".into()).spawn(move || video.run(&ready))?;
-        let video = Self { shared, connection, parent, subsurface, thread: Some(thread) };
+        let video =
+            Self { shared, connection, for_player, parent: parent_for_player, subsurface, thread: Some(thread) };
         // Without its output, mpv would open a window of its own.
         started.recv()??;
         Ok(video)
@@ -287,11 +296,12 @@ impl VideoSurface {
         self.shared.wake();
     }
 
-    pub fn connection(&self) -> &Connection {
-        &self.connection
+    /// The connection for the thread of the player, and for nobody else.
+    pub fn for_player(&self) -> &Connection {
+        &self.for_player
     }
 
-    /// The one of the window.
+    /// The surface of the window, in that connection.
     pub fn window(&self) -> &WlSurface {
         &self.parent
     }

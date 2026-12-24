@@ -274,10 +274,10 @@ impl Director {
         thumbnails: Thumbnails,
         tell: Box<dyn Fn(&Value) + Send>,
     ) -> Self {
-        let awake = Awake::new(video.connection(), video.window())
+        let awake = Awake::new(video.for_player(), video.window())
             .inspect_err(|error| eprintln!("mediaplayer: the screen may go off: {error}"))
             .ok();
-        let screens = Screens::new(video.connection())
+        let screens = Screens::new(video.for_player())
             .inspect_err(|error| eprintln!("mediaplayer: nothing is known of the screens: {error}"))
             .ok();
         Self {
