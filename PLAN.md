@@ -1,10 +1,11 @@
 # Reproductor multimedia: plan
 
-Estado a 24 de diciembre de 2026: fase 0 terminada; la D cumple y la siguiente es la fase 1
-(apartado 6). Lo marcado como **por probar** es una hipótesis.
+Estado a 24 de diciembre de 2026: las fases 0 y 1 están hechas y de las fases 2 y 3 queda lo que dice el
+apartado 6. Lo marcado como **por probar** es una hipótesis.
 
-El motor es de **Rust** (`engine/`): mpv, la superficie de vídeo, el color y la cadencia. En C++ solo va la capa
-fina que Qt exige (`src/main.cpp`) y la interfaz es QML, para aprovechar las piezas del Administrador de tareas.
+El motor es de **Rust** (`engine/`): mpv, la superficie de vídeo, el color, la cadencia, los ajustes, el historial, las
+miniaturas y el juicio de la fidelidad. En C++ solo va lo que Qt exige (`src/`): la ventana, MPRIS y la luz nocturna, que van
+por el D-Bus de Qt. La interfaz es QML, con las piezas del Administrador de tareas.
 
 ## 1. Qué queremos
 
@@ -103,6 +104,16 @@ conseguir que lo acepten. Por eso se empezó por la D, y **las medidas de la fas
 - **Una pantalla completa con escala del 170 % no mide lo que parece**: 1271 × 1,7 da 2161 líneas y hay 2160.
   El tamaño se toma del modo de la pantalla.
 
+### Lo que ha enseñado el reproductor de diario
+
+- **Las películas se cargan en pausa** y arrancan al verse el primer fotograma. Si no, se perdían de 4 a 6 mientras se
+  acordaba el color.
+- **Un hilo, una conexión con Wayland.** Con dos hilos esperando en la misma, uno podía llevarse la respuesta del otro:
+  1 de cada 100 arranques se quedaba sin ventana.
+- **KWin dice de cada pantalla** si admite HDR, si está puesto, su perfil, sus modos y sus bits
+  (`kde_output_device_v2`). De ahí salen los veredictos de pantalla.
+- **La luz nocturna** cambia los colores de todo, también de la película. Se detecta y se puede pausar mientras se ve.
+
 ### HDR convertido a SDR
 
 Lo hace libplacebo dentro de mpv, y en la Dell es **lo recomendable**. Con el HDR encendido, KWin pone el blanco
@@ -127,7 +138,7 @@ una pantalla de contraste 1000:1, y eso aclara las sombras (el nivel 43 de 1023 
 
 ### Opciones de imagen
 
-Ya funcionan con `--option`; les falta la pantalla de ajustes.
+En Configuración, en el panel de imagen y con `--option`.
 
 | Ajuste | De serie | Alternativas | Opción |
 | --- | --- | --- | --- |
@@ -153,8 +164,11 @@ Es lo que hace distinto al reproductor. Un resumen de una línea y, al desplegar
 Tres veredictos, siempre con el motivo y, si se puede, un botón que lo arregla:
 
 - **Fiel**: nada altera la imagen más de lo que la pantalla obliga.
-- **Adaptado**: hay una conversión necesaria. «HDR convertido a SDR: el HDR está desactivado. *Activar*».
-- **Degradado**: se pierde calidad sin necesidad. «24 fps a 60 Hz: movimiento irregular. *Cambiar a 48 Hz*».
+- **Adaptado**: hay una conversión necesaria. «HDR convertido a SDR: el HDR está desactivado».
+- **Degradado**: se pierde calidad sin necesidad. «24 fps a 60 Hz: movimiento irregular».
+
+Los que dependen de la pantalla abren hoy la página del sistema donde se cambia. Que lo haga el propio programa es lo que
+queda de la fase 2.
 
 Lo que no se sepa se dice («no se puede saber»), nunca se da por bueno. **El límite honesto:** el programa
 puede asegurar la señal que entrega, no lo que hace el panel. Para eso hace falta un colorímetro, y el panel
@@ -190,7 +204,9 @@ de fidelidad lo dirá.
 - Controles multimedia de Plasma (MPRIS), sin suspensión durante la reproducción y menús de DVD y Blu-ray.
 
 **Aspecto**
-- Barra de título propia y controles abajo que se ocultan, como el Reproductor multimedia de Windows 11.
+- Barra de título propia y controles abajo que se ocultan, como el Reproductor multimedia de Windows 11, pero para quien
+  quiere saber y mandar: el resumen de lo que se ve junto a los controles, paneles a un lado sin tapar la película y una
+  paleta con todas las órdenes (`Ctrl+K`).
 - Tema claro y oscuro con el acento del sistema; a pantalla completa, siempre oscuro.
 - Nada de logotipos ni dibujos de Microsoft que no sean libres.
 
@@ -218,21 +234,27 @@ Lo de la pantalla real se repite con `scripts/real-screen.sh`: dura un minuto, e
 **Si falla** el color o la cadencia, por orden: proponer a mpv lo que falte en la API; opción E; opción C.
 
 ### Fase 1. Reproductor de diario
-- [ ] Ventana, controles, menús, teclado y pantalla completa con el aspecto de los hermanos.
-- [ ] Subtítulos y pistas de audio completos. Recordar la posición, MPRIS y no suspender.
-- [ ] Ajustes (los de imagen, en el apartado 3), traducción, RPM y CI en la imagen de Kinoite.
+- [x] Ventana, controles, menús, teclado y pantalla completa con el aspecto de los hermanos.
+- [x] Subtítulos y pistas de audio completos. Recordar la posición, MPRIS y no suspender.
+- [x] Ajustes (los de imagen, en el apartado 3) y traducción.
+- [x] RPM, probado sin instalarlo en el equipo, y en la imagen de Kinoite.
+- [ ] CI: escrita como la de los hermanos, pero sin estrenar. El repositorio aún no está en GitHub.
+- [ ] Usarlo a diario: soltar archivos encima, el receptor con Dolby y DTS y «siempre visible» están sin probar a mano.
 
 Hecha cuando sustituya a mpv y a Haruna en el uso diario.
 
 ### Fase 2. Fidelidad
-- [ ] Panel de fidelidad con sus tres veredictos.
-- [ ] HDR y frecuencia automáticos, con restauración segura.
-- [ ] Pruebas de color automáticas (apartado 7) y comprobación con la TV HDR.
+- [x] Panel de fidelidad con sus tres veredictos y una prueba por cada caso.
+- [x] Pruebas de color y de cadencia automáticas: `scripts/fidelity.sh`.
+- [ ] HDR y frecuencia automáticos, con restauración segura. Cambia los ajustes de la pantalla de verdad: hay que hacerlo
+      contigo delante.
+- [ ] Comprobación con la TV HDR y con un perfil ICC puesto: hasta ahora, solo con datos de mentira.
 
 Hecha cuando cada veredicto tenga una prueba que lo provoque.
 
 ### Fase 3. Comodidades
-- [ ] Miniaturas, lista, menús de disco, dos subtítulos, búsqueda en Internet.
+- [x] Miniaturas en la barra, carátulas en Inicio y lista.
+- [ ] Menús de disco, dos subtítulos, búsqueda en Internet.
 - [ ] Enlace con la página de pantalla de PlasmaCenter para el HDR y el perfil de color.
 
 ## 7. Cómo se prueba
@@ -244,15 +266,19 @@ Hecha cuando cada veredicto tenga una prueba que lo provoque.
 - **Lo medido en la fase 0** se repite con `scripts/fidelity.sh`, en un minuto y sin tocar la sesión: la carta de
   colores, el tamaño a pantalla completa y la cadencia con y sin controles.
 - **Veredictos:** con datos de pantalla falsos, uno por cada caso.
-- **Interfaz:** `sandbox.sh`, como los hermanos.
+- **Interfaz:** `scripts/ui.sh`, que la usa como una persona en la sesión aislada, con capturas.
+- **Traducción:** una prueba dice si falta o sobra algún texto.
+- **Paquete:** `scripts/rpmtest.sh` y `scripts/kinoite.sh`.
 - **En la pantalla de verdad:** el HDR y los cambios de modo, solo a mano y avisando. Ninguna prueba
   automática toca los ajustes de pantalla de la sesión.
 
 ## 8. Por decidir
 
+Las dos primeras están hechas según la recomendación, y se pueden cambiar.
+
 | Pregunta | Recomendación |
 | --- | --- |
-| ¿RPM o Flatpak? | **RPM** con nuestro libmpv y libplacebo dentro, en carpeta propia, y el FFmpeg de RPM Fusion. Igual que los hermanos y listo para la imagen. En contra: hay que mantener mpv al día hasta que Fedora lleve la 0.43 |
+| ¿RPM o Flatpak? | **RPM** con nuestro libmpv y libplacebo dentro, en carpeta propia, y el FFmpeg del sistema más `libavcodec-freeworld`, de RPM Fusion, que le añade H.264 y HEVC. Igual que los hermanos y listo para la imagen. En contra: hay que mantener mpv al día hasta que Fedora lleve la 0.43 |
 | ¿Nombre? | «Reproductor multimedia», como en Windows, y `mediaplayer` el programa |
 | ¿Cambiar solo el HDR y los Hz? | Preguntar la primera vez y recordarlo. No proponer el HDR si la pantalla no gana casi nada, como la Dell |
 

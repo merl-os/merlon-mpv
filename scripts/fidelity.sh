@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Comprueba lo que promete el reproductor, sin tocar la sesión: que los valores de la película llegan
-# intactos al compositor y que cada fotograma se ve cuando toca. Tarda alrededor de un minuto.
+# Checks what the player promises, without touching the session: that the values of the film get to the
+# compositor untouched and that each frame is seen when it is due. It takes about a minute.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,7 +9,7 @@ OUT="${ROOT}/build/fidelity"
 PLAYER=/tmp/app/build/bin/mediaplayer
 export SANDBOX_FILMS="${FILMS}"
 
-# Las etiquetas van dentro del vídeo: puestas solo como opciones de FFmpeg, se pierden y PQ acaba en BT.1886.
+# The tags go inside the video: given only as options of FFmpeg they get lost, and PQ ends up as BT.1886.
 if [[ ! -e "${FILMS}/.done" ]]; then
   mkdir -p "${FILMS}"
   "${ROOT}/scripts/dev.sh" exec bash -c '
@@ -36,8 +36,8 @@ if [[ ! -e "${FILMS}/.done" ]]; then
 fi
 
 failed=0
-report() { if "$@"; then echo "  bien"; else echo "  MAL"; failed=1; fi; }
-play() { # carpeta de salida, opciones...
+report() { if "$@"; then echo "  good"; else echo "  BAD"; failed=1; fi; }
+play() { # output folder, options...
   local out="${OUT}/$1"
   shift
   rm -rf "${out}"
@@ -46,16 +46,16 @@ play() { # carpeta de salida, opciones...
 mkdir -p "${OUT}"
 
 export SANDBOX_SIZE=3840x2160 SANDBOX_SCALE=1.7
-echo "HDR en una pantalla que puede con todo: los valores no cambian"
+echo "HDR on a screen that can do it all: the values do not change"
 play chart --controls never -o pretend-peak=1000 --capture --to /tmp/out/chart.ppm /tmp/films/chart-pq.mkv
 report python3 -I "${ROOT}/tests/chart.py" check 2020 0.7518 "${OUT}/chart/chart.ppm"
 
-echo "SDR: los valores no cambian"
+echo "SDR: the values do not change"
 play chart-sdr --controls never --capture --to /tmp/out/chart.ppm /tmp/films/chart-sdr.mkv
 report python3 -I "${ROOT}/tests/chart.py" check 709 1 "${OUT}/chart-sdr/chart.ppm"
 
 for controls in never always; do
-  echo "Cadencia en 4K, controles: ${controls}"
+  echo "Cadence in 4K, controls: ${controls}"
   play "cadence-${controls}" --controls "${controls}" --measure 10 --to /tmp/out/report.json /tmp/films/film-pq.mkv
   report python3 -I "${ROOT}/tests/chart.py" cadence "${OUT}/cadence-${controls}/report.json"
 done

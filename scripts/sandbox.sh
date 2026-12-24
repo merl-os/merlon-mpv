@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Ejecuta una orden en una sesión de KWin desechable, sin pantalla: ni ventanas, ni sonido, ni red, ni
-# ajustes del usuario. Usa la GPU de verdad, así que valen las medidas y los colores que se dibujan.
+# Runs a command in a throwaway KWin session without a screen: no windows, no sound, no network and none of
+# the user's settings. It uses the real GPU, so measurements and drawn colours are good.
 #
-#   scripts/sandbox.sh <carpeta de salida> <orden...>
+#   scripts/sandbox.sh <output folder> <command...>
 #
-# SANDBOX_SIZE=3840x2160 y SANDBOX_SCALE=1.7 cambian la pantalla; SANDBOX_FILMS, la carpeta que se ve en
-# /tmp/films. Dentro, el repositorio está en /tmp/app (solo lectura) y la carpeta de salida en /tmp/out.
+# SANDBOX_SIZE=3840x2160 and SANDBOX_SCALE=1.7 change the screen; SANDBOX_FILMS, the folder seen in
+# /tmp/films. Inside, the repository is in /tmp/app (read only) and the output folder in /tmp/out.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "${1:-}" != "--inside" ]]; then
   OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
   shift
-  # KWin no arranca sin GPU; las de NVIDIA usan además sus propios nodos.
+  # KWin does not start without a GPU; those of NVIDIA also use nodes of their own.
   gpu=()
   for device in /dev/dri /dev/nvidia*; do
     [[ -e "${device}" ]] && gpu+=(--dev-bind "${device}" "${device}")
@@ -31,7 +31,7 @@ if [[ "${1:-}" != "--inside" ]]; then
 fi
 shift
 
-# Las caídas de aquí dentro no deben llegar al gestor de fallos del escritorio real.
+# Crashes in here must not reach the crash handler of the real desktop.
 ulimit -c 0
 export KDE_DEBUG=1
 chmod 700 "${XDG_RUNTIME_DIR}"

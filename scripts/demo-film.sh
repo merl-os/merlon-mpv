@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Hace en build/films una película de mentira con de todo: pistas de audio y de subtítulos, capítulos y un
-# archivo de subtítulos al lado. Para las pruebas de la interfaz.
+# Makes in build/films a pretend film with a bit of everything: audio and subtitle tracks, chapters and a
+# subtitle file next to it. For the tests of the interface.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,7 +8,7 @@ mkdir -p "${ROOT}/build/films/demo"
 exec "${ROOT}/scripts/dev.sh" exec bash -c '
   set -euo pipefail
   cd build/films/demo
-  subtitles() { # idioma
+  subtitles() { # text
     for i in $(seq 0 59); do
       printf "%d\n00:%02d:%02d,000 --> 00:%02d:%02d,500\n%s %d\n\n" $((i + 1)) $((i * 3 / 60)) $((i * 3 % 60)) $((i * 3 / 60)) $((i * 3 % 60 + 2)) "$1" $((i + 1))
     done
@@ -23,7 +23,7 @@ exec "${ROOT}/scripts/dev.sh" exec bash -c '
       printf "[CHAPTER]\nTIMEBASE=1/1\nSTART=%d\nEND=%d\ntitle=%s\n" $((i * 45)) $((i * 45 + 45)) "${names[i]}"
     done
   } >chapters.txt
-  # Un paisaje que se mueve despacio, si hay uno; si no, degradados.
+  # A landscape that moves slowly, if there is one; otherwise, gradients.
   if [[ -e landscape.png ]]; then
     video=(-loop 1 -r 24000/1001 -t 180 -i landscape.png -vf "scale=2400:-1,crop=1920:804:x=(iw-1920)*t/180:y=(ih-804)/2,format=yuv420p10le")
   else

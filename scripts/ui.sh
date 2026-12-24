@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Usa el reproductor como una persona, en una sesión aislada: ratón, teclado y capturas.
+# Uses the player as a person would, in an isolated session: mouse, keyboard and screenshots.
 #
-#   scripts/ui.sh <carpeta de salida> [película] -- <acciones de tools/poke…>
+#   scripts/ui.sh <output folder> [film] -- <actions of tools/poke…>
 #
-# La película es una de build/films (demo-film.sh hace la de demo/). UI_ARGS son opciones del programa.
+# The film is one of build/films (demo-film.sh makes the one in demo/). UI_ARGS are options of the program.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

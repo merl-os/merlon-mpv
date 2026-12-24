@@ -1,6 +1,6 @@
-# Entorno de desarrollo del reproductor.
-# La versión de Fedora debe coincidir con la del host: se compila aquí, pero el
-# binario se ejecuta en el host contra sus propias librerías Qt.
+# Development environment of the player.
+# The Fedora version must match that of the host: it is built here, but the
+# binary runs on the host against its own Qt libraries.
 FROM registry.fedoraproject.org/fedora:45
 
 RUN dnf install -y --setopt=install_weak_deps=False \
@@ -14,8 +14,8 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         appstream desktop-file-utils \
     && dnf clean all
 
-# El FFmpeg de Fedora no trae H.264 ni HEVC: hace falta el de RPM Fusion. La firma del repositorio se
-# comprueba con la clave que Fedora distribuye en distribution-gpg-keys.
+# The FFmpeg of Fedora has neither H.264 nor HEVC: that of RPM Fusion is needed. The signature of the
+# repository is checked with the key that Fedora distributes in distribution-gpg-keys.
 RUN dnf install -y --setopt=install_weak_deps=False distribution-gpg-keys \
     && rpm --import /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-2020 \
     && dnf install -y --setopt=localpkg_gpgcheck=1 \
@@ -29,7 +29,7 @@ RUN dnf install -y --setopt=install_weak_deps=False distribution-gpg-keys \
         qt6-qtbase-private-devel \
     && dnf clean all
 
-# mpv 0.43 aún no ha salido y es la primera con gpu-next en la API: se compila desde un commit fijo.
+# mpv 0.43 is not out yet and is the first one with gpu-next in the API: it is built from a fixed commit.
 ARG LIBPLACEBO=aaafef9d3f42daadb89511a04a83f6355443abae
 ARG MPV=af4a2cd74959d5f734f3d772dae7362c661cf740
 ARG NVCODEC=n13.0.19.1
@@ -51,11 +51,11 @@ RUN set -e; cd /src; export PKG_CONFIG_PATH=/opt/mpv/lib/pkgconfig:/usr/lib/pkgc
     meson install -C mpv-build; \
     rm -rf lp-build mpv-build
 
-# El motor es de Rust; bindgen necesita libclang para leer las cabeceras de mpv.
+# The engine is in Rust; bindgen needs libclang to read the headers of mpv.
 RUN dnf install -y --setopt=install_weak_deps=False cargo rust rustfmt clippy clang-devel \
     && dnf clean all
 
-# Lo que falta para la ventana (la sombra) y para el paquete.
+# What is missing for the window (its shadow) and for the package.
 RUN dnf install -y --setopt=install_weak_deps=False kf6-kwindowsystem-devel rpm-build rpmlint \
     && dnf clean all
 

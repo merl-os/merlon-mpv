@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Lo que no se puede medir en la sesión aislada, en la pantalla de verdad. ABRE VENTANAS A PANTALLA COMPLETA
-# Y ENCIENDE EL HDR durante un minuto; al terminar, o si se corta, lo deja como estaba.
+# What cannot be measured in the isolated session, on the real screen. IT OPENS FULL SCREEN WINDOWS AND TURNS
+# HDR ON for a minute; when it ends, or if it is interrupted, it leaves everything as it was.
 #
-#   scripts/real-screen.sh <salida de KScreen> <carpeta de resultados>      (por ejemplo, DP-2 build/real)
+#   scripts/real-screen.sh <KScreen output> <results folder>      (for example, DP-2 build/real)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,7 +10,7 @@ SCREEN="$1"
 OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 FILMS="${ROOT}/build/films"
 PLAYER="${ROOT}/build/bin/mediaplayer"
-[[ -e "${FILMS}/.done" ]] || { echo "Antes, scripts/fidelity.sh, que crea los vídeos." >&2; exit 1; }
+[[ -e "${FILMS}/.done" ]] || { echo "First, scripts/fidelity.sh, which makes the films." >&2; exit 1; }
 
 state() { # hdr|wcg → enable|disable
   kscreen-doctor -j | python3 -Ic '
@@ -22,14 +22,14 @@ HDR="$(state hdr)" WCG="$(state wcg)"
 restore() { kscreen-doctor "output.${SCREEN}.hdr.${HDR}" "output.${SCREEN}.wcg.${WCG}" >/dev/null 2>&1; }
 trap restore EXIT
 trap 'exit 1' INT TERM HUP
-echo "Antes: HDR ${HDR}, gama amplia ${WCG}"
+echo "Before: HDR ${HDR}, wide gamut ${WCG}"
 
-ours() { # nombre, opciones...
+ours() { # name, options...
   local name="$1"
   shift
   timeout 40 "${PLAYER}" --fullscreen --controls never -o ao=null "$@" 2>"${OUT}/${name}.log" || true
 }
-alone() { # nombre
+alone() { # name
   timeout 40 env LD_LIBRARY_PATH="${ROOT}/build/runtime" CADENCE_SECONDS=8 CADENCE_FILE="${OUT}/$1.txt" \
     "${ROOT}/build/runtime/mpv" --no-config --ao=null --vo=gpu-next --profile=high-quality --hwdec=nvdec \
     --video-sync=display-resample --fs --no-osc --script="${ROOT}/tests/cadence.lua" "${FILMS}/film-pq.mkv" \
@@ -40,10 +40,10 @@ kscreen-doctor "output.${SCREEN}.hdr.enable" "output.${SCREEN}.wcg.enable" >/dev
 sleep 4
 ours hdr --measure 8 --to "${OUT}/hdr.json" "${FILMS}/film-pq.mkv"
 alone mpv-hdr
-# De SDR a HDR en la misma ventana, para ver si hay un fogonazo.
+# From SDR to HDR in the same window, to see whether there is a flash.
 printf '%s\n' "${FILMS}/film-sdr.mkv" "${FILMS}/film-pq.mkv" >"${OUT}/switch.m3u"
 timeout 9 "${PLAYER}" --fullscreen --controls never -o ao=null -o length=3 -o keep-open=no "${OUT}/switch.m3u" \
   2>"${OUT}/switch.log" || true
 restore
 sleep 3
-echo "Después: HDR $(state hdr), gama amplia $(state wcg)"
+echo "After: HDR $(state hdr), wide gamut $(state wcg)"
