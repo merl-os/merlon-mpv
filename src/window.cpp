@@ -4,6 +4,8 @@
 #include "engine.h"
 #include "film.h"
 
+#include <KUrlMimeData>
+
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -253,18 +255,22 @@ bool Window::dragged(QEvent *event)
 {
     // The three are of the same family.
     auto drop = static_cast<QDropEvent *>(event);
-    const QList<QUrl> urls = drop->mimeData()->urls();
-    if (urls.isEmpty()) {
+    // What they are is only asked when they are dropped: it may take a question to another program.
+    if (!drop->mimeData()->hasFormat("text/uri-list"_L1)) {
         return false;
     }
     drop->setDropAction(Qt::CopyAction);
     drop->accept();
     if (event->type() == QEvent::Drop) {
         QStringList paths;
+        // Qt gives none if there is a file portal and it does not answer.
+        const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(drop->mimeData(), KUrlMimeData::PreferLocalUrls);
         for (const QUrl &url : urls) {
             paths.append(path(url));
         }
-        Q_EMIT dropped(paths);
+        if (!paths.isEmpty()) {
+            Q_EMIT dropped(paths);
+        }
     }
     return true;
 }
