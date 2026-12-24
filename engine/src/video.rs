@@ -5,6 +5,7 @@
 use crate::{
     clock::PresentClock,
     color::{Answers, ColorSurface},
+    corners::Corners,
     mpv::{Mpv, check, sys},
     output::{DisplayColor, OutputColor},
 };
@@ -73,12 +74,15 @@ pub struct Geometry {
     /// With a fractional scale, the size of a window that fills the screen does not say how many pixels the
     /// screen has: 1271 at 170 % are 2161, and there are 2160. Then `pixels` is what the screen says.
     pub full_screen: bool,
+    /// Of its corners, in the window's coordinates. 0, square.
+    pub radius: i32,
 }
 
 /// What the video tells to whoever controls it.
 pub enum Notice {
     Display(DisplayColor),
-    RefreshRate(f64),
+    /// And how many refreshes later than mpv believes each frame is seen.
+    RefreshRate(f64, usize),
     ColorRefused,
     /// 10 bits per channel in 16, RGB, from the top left corner.
     Captured(Vec<u16>, Size),
@@ -266,6 +270,10 @@ impl VideoSurface {
         self.shared.wake();
     }
 
+    pub fn connection(&self) -> &Connection {
+        &self.connection
+    }
+
     pub fn clock(&self) -> PresentClock {
         lock(&self.shared.clock).clone()
     }
@@ -360,6 +368,7 @@ struct Graphics {
     surface: egl::Surface,
     window: WlEglSurface,
     format: Format,
+    corners: Option<Corners>,
 }
 
 /// Of the pixels that the compositor gets.
@@ -484,7 +493,7 @@ impl Painter {
 
     fn apply_changes(&mut self, graphics: &Graphics) -> Result<(), Box<dyn Error>> {
         if let Some(rate) = self.state.new_rate.take() {
-            (self.notify)(Notice::RefreshRate(rate));
+            (self.notify)(Notice::RefreshRate(rate, self.state.depth - 1));
         }
         if let Some(color) = &mut self.color
             && color.refresh(&mut self.queue, &mut self.state)?
@@ -514,7 +523,9 @@ impl Painter {
             self.viewport.set_destination(size.0, size.1);
             // Without this the compositor would mix the two bits of alpha with what is behind.
             let opaque = self.compositor.create_region(&self.queue.handle(), ());
-            opaque.add(0, 0, size.0, size.1);
+            let radius = geometry.radius;
+            opaque.add(radius, 0, size.0 - 2 * radius, size.1);
+            opaque.add(0, radius, size.0, size.1 - 2 * radius);
             self.surface.set_opaque_region(Some(&opaque));
             opaque.destroy();
             self.redraw = true;
@@ -565,6 +576,10 @@ impl Painter {
         if std::mem::take(&mut lock(&self.shared.changes).capture) {
             (self.notify)(Notice::Captured(graphics.read(self.pixels), self.pixels));
         }
+        if let (Some(corners), Some(Geometry { size, radius: 1.., .. })) = (&graphics.corners, self.geometry) {
+            let radius = self.geometry.map_or(0, |geometry| geometry.radius);
+            corners.cut(self.pixels, (f64::from(radius * self.pixels.0) / f64::from(size.0)).round() as i32);
+        }
         let commit = Commit { from_player, repeat: has(&frame, sys::MPV_RENDER_FRAME_INFO_REPEAT) };
         self.presentation.feedback(&self.surface, &self.queue.handle(), commit);
         if let Some(fifo) = &self.fifo {
@@ -611,7 +626,8 @@ impl Graphics {
         egl.make_current(display, Some(surface), Some(surface), Some(context))?;
         // The wait for the screen is done with the presentation times, not inside the driver.
         egl.swap_interval(display, 0)?;
-        let graphics = Self { egl, display, context, surface, window, format };
+        let corners = Corners::new(&|name| egl.get_proc_address(name));
+        let graphics = Self { egl, display, context, surface, window, format, corners };
         eprintln!("mediaplayer: drawing with {} at {} bits in {}", graphics.renderer(), format.depth, format.bits);
         Ok(graphics)
     }
@@ -629,7 +645,11 @@ impl Graphics {
         ];
         let mut configs = Vec::with_capacity(64);
         egl.choose_config(display, &wanted, &mut configs).ok()?;
-        configs.into_iter().find(|config| egl.get_config_attrib(display, *config, egl::RED_SIZE) == Ok(bits))
+        let attribute = |config: &egl::Config, name| egl.get_config_attrib(display, *config, name).unwrap_or_default();
+        configs.retain(|config| attribute(config, egl::RED_SIZE) == bits);
+        // With some transparency, for the corners.
+        let see_through = configs.iter().position(|config| attribute(config, egl::ALPHA_SIZE) > 0);
+        configs.get(see_through.unwrap_or(0)).copied()
     }
 
     fn function<F: Copy>(&self, name: &str) -> F {

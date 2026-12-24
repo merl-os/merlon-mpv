@@ -55,5 +55,9 @@ RUN set -e; cd /src; export PKG_CONFIG_PATH=/opt/mpv/lib/pkgconfig:/usr/lib/pkgc
 RUN dnf install -y --setopt=install_weak_deps=False cargo rust rustfmt clippy clang-devel \
     && dnf clean all
 
+# Lo que falta para la ventana (la sombra) y para el paquete.
+RUN dnf install -y --setopt=install_weak_deps=False kf6-kwindowsystem-devel rpm-build rpmlint \
+    && dnf clean all
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

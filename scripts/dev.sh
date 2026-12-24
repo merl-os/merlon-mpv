@@ -44,6 +44,9 @@ build() {
     set -e
     [[ -f build/build.ninja ]] || cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     ninja -C build
+    # Lo que usa el programa como una persona en las pruebas.
+    cargo build --release --locked --offline --quiet --package poke
+    install -D build/cargo/release/poke build/tools/poke
     # sandbox.sh lo usa en el host, que puede no tenerlo.
     [[ -e build/tools/dbus-daemon ]] || install -D /usr/bin/dbus-daemon build/tools/dbus-daemon'
   runtime
@@ -81,7 +84,7 @@ case "${cmd}" in
   build) build ;;
   test)  fetch && in_container cargo test --offline --locked --release "$@" ;;
   lint)  fetch && in_container cargo clippy --offline --locked --release --all-targets -- -D warnings ;;
-  format) in_container bash -c 'cargo fmt && clang-format -i src/*.cpp' ;;
+  format) in_container bash -c 'cargo fmt && clang-format -i src/*.cpp src/*.h' ;;
   run)   build && exec "${BIN}" "$@" ;;
   shell) in_container /bin/bash ;;
   exec)  in_container "$@" ;;

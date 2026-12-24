@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The little of libmpv that is needed, with owned strings and without raw pointers.
 
+use serde_json::{Map, Number, Value};
 use std::{
     ffi::{CStr, CString, c_char, c_int},
     fmt,
@@ -40,11 +41,41 @@ pub enum Event {
     },
     VideoReconfig,
     PlaybackRestart,
-    /// `None` when the property has no value now.
+    /// Null when the property has no value now.
     Property {
         name: String,
-        value: Option<String>,
+        value: Value,
     },
+    /// To `ask`, with the number that it was given.
+    Reply {
+        id: u64,
+        result: Result<Value, String>,
+    },
+}
+
+/// # Safety
+/// A node that mpv has filled in.
+unsafe fn value(node: &sys::mpv_node) -> Value {
+    // SAFETY: the format says which part of the union is the good one, and mpv gives whole strings and lists.
+    unsafe {
+        let string = |text: *const c_char| CStr::from_ptr(text).to_string_lossy().into_owned();
+        match node.format {
+            sys::MPV_FORMAT_STRING => string(node.u.string).into(),
+            sys::MPV_FORMAT_FLAG => (node.u.flag != 0).into(),
+            sys::MPV_FORMAT_INT64 => node.u.int64.into(),
+            sys::MPV_FORMAT_DOUBLE => Number::from_f64(node.u.double_).into(),
+            sys::MPV_FORMAT_NODE_ARRAY => {
+                let list = &*node.u.list;
+                (0..list.num as usize).map(|i| value(&*list.values.add(i))).collect()
+            }
+            sys::MPV_FORMAT_NODE_MAP => {
+                let list = &*node.u.list;
+                let entry = |i| (string(*list.keys.add(i)), value(&*list.values.add(i)));
+                Value::Object((0..list.num as usize).map(entry).collect::<Map<_, _>>())
+            }
+            _ => Value::Null,
+        }
+    }
 }
 
 /// One player. All of the client API can be used from any thread.
@@ -88,20 +119,36 @@ impl Mpv {
         }
     }
 
+    /// With its type, lists included. Null if it has no value now.
+    pub fn value(&self, name: &str) -> Value {
+        let name = text(name);
+        let mut node = std::mem::MaybeUninit::<sys::mpv_node>::zeroed();
+        // SAFETY: if it goes well there is a node, that has to be freed once copied.
+        unsafe {
+            if sys::mpv_get_property(self.0, name.as_ptr(), sys::MPV_FORMAT_NODE, node.as_mut_ptr().cast()) < 0 {
+                return Value::Null;
+            }
+            let copy = value(node.assume_init_ref());
+            sys::mpv_free_node_contents(node.as_mut_ptr());
+            copy
+        }
+    }
+
     pub fn number(&self, name: &str) -> Option<f64> {
         self.get(name)?.parse().ok()
     }
 
-    pub fn command(&self, arguments: &[&str]) -> Result<(), Error> {
+    /// Without waiting for it to be done: the answer comes as an event with this `id`.
+    pub fn ask(&self, id: u64, arguments: &[&str]) -> Result<(), Error> {
         let arguments: Vec<_> = arguments.iter().map(|argument| text(argument)).collect();
         let mut pointers: Vec<*const c_char> = arguments.iter().map(|argument| argument.as_ptr()).collect();
         pointers.push(null_mut());
-        check(unsafe { sys::mpv_command(self.0, pointers.as_mut_ptr()) })
+        check(unsafe { sys::mpv_command_async(self.0, id, pointers.as_mut_ptr()) })
     }
 
     pub fn observe(&self, name: &str) -> Result<(), Error> {
         let name = text(name);
-        check(unsafe { sys::mpv_observe_property(self.0, 0, name.as_ptr(), sys::MPV_FORMAT_STRING) })
+        check(unsafe { sys::mpv_observe_property(self.0, 0, name.as_ptr(), sys::MPV_FORMAT_NODE) })
     }
 
     /// Makes `wait` return in the thread that is in it.
@@ -126,9 +173,18 @@ impl Mpv {
                 }
                 sys::MPV_EVENT_PROPERTY_CHANGE => {
                     let property = &*event.data.cast::<sys::mpv_event_property>();
-                    let value = (property.format == sys::MPV_FORMAT_STRING)
-                        .then(|| CStr::from_ptr(*property.data.cast::<*const c_char>()).to_string_lossy().into_owned());
+                    let value = match property.format {
+                        sys::MPV_FORMAT_NODE => value(&*property.data.cast()),
+                        _ => Value::Null,
+                    };
                     Event::Property { name: CStr::from_ptr(property.name).to_string_lossy().into_owned(), value }
+                }
+                sys::MPV_EVENT_COMMAND_REPLY => {
+                    let result = match check(event.error) {
+                        Ok(()) => Ok(value(&(*event.data.cast::<sys::mpv_event_command>()).result)),
+                        Err(error) => Err(error.to_string()),
+                    };
+                    Event::Reply { id: event.reply_userdata, result }
                 }
                 _ => Event::None,
             }

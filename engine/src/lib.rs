@@ -4,20 +4,27 @@
 // Of the functions for C, engine.h says what they need.
 #![allow(clippy::missing_safety_doc)]
 
+mod actions;
 mod clock;
 mod color;
+mod control;
+mod corners;
+mod director;
+mod history;
 mod mpv;
+mod on_top;
 mod output;
 mod player;
+mod playlist;
+mod request;
+mod settings;
 mod video;
 
 use player::Player;
 use std::{
-    ffi::{CStr, CString, c_char, c_double, c_int, c_void},
+    ffi::{CStr, CString, c_char, c_int, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
-    path::PathBuf,
     ptr::null_mut,
-    time::Duration,
 };
 use video::Geometry;
 
@@ -89,16 +96,8 @@ pub unsafe extern "C" fn engine_destroy(player: *mut Player) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn engine_load(player: &Player, path: *const c_char) {
-    guard((), || player.load(&unsafe { string(path) }));
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn engine_command(player: &Player, arguments: *const *const c_char, count: usize) {
-    guard((), || {
-        let arguments = unsafe { strings(arguments, count) };
-        player.command(&arguments.iter().map(String::as_str).collect::<Vec<_>>());
-    });
+pub unsafe extern "C" fn engine_ask(player: &Player, request: *const c_char) {
+    guard((), || player.ask(&unsafe { string(request) }));
 }
 
 #[unsafe(no_mangle)]
@@ -109,21 +108,13 @@ pub extern "C" fn engine_resize(
     pixel_width: c_int,
     pixel_height: c_int,
     full_screen: bool,
+    radius: c_int,
 ) {
-    guard((), || player.resize(Geometry { size: (width, height), pixels: (pixel_width, pixel_height), full_screen }));
+    let geometry = Geometry { size: (width, height), pixels: (pixel_width, pixel_height), full_screen, radius };
+    guard((), || player.resize(geometry));
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn engine_place_below(player: &Player, sibling: *mut c_void) {
     guard((), || unsafe { player.place_below(sibling) });
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn engine_capture(player: &Player, path: *const c_char) {
-    guard((), || player.capture(PathBuf::from(unsafe { string(path) })));
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn engine_measure(player: &Player, seconds: c_double, path: *const c_char) {
-    guard((), || player.measure(Duration::from_secs_f64(seconds.max(0.1)), PathBuf::from(unsafe { string(path) })));
 }

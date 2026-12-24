@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <QPointer>
+#include <QQuickView>
+#include <QRasterWindow>
+#include <QUrl>
+
+struct Engine;
+
+/**
+ * The window of the program. It is black, and there are two more inside: that of the film, which is
+ * the engine's, and over it that of everything else, which is only there when there is something to show.
+ */
+class Window : public QRasterWindow
+{
+    Q_OBJECT
+    /** It fills the screen, so its corners are not round. */
+    Q_PROPERTY(bool square READ isSquare NOTIFY squareChanged)
+
+public:
+    Window();
+
+    /** @param over what goes over the film; its root says with `needed` when it has to be there */
+    void setUp(Engine *engine, QQuickView *over);
+    /** That it is not hidden, or that it is not shown. For the tests. */
+    void setAlways(bool shown);
+
+    bool isSquare() const;
+    QObject *focusObject() const override;
+
+    Q_INVOKABLE void toggleFullScreen();
+    Q_INVOKABLE void toggleMaximized();
+    /** The window as big as the film by `scale`, or what fits in the screen. */
+    Q_INVOKABLE void fit(double scale);
+    Q_INVOKABLE static QString keyName(const QString &key);
+    Q_INVOKABLE static QString languageName(const QString &code);
+    Q_INVOKABLE static QString path(const QUrl &url);
+    Q_INVOKABLE static QUrl folder(const QString &path);
+
+    void setFilmSize(const QSize &pixels);
+    /** As it was the last time. */
+    void restore();
+
+Q_SIGNALS:
+    void squareChanged();
+    /** The mouse has moved. */
+    void touched();
+    /** Before its surface goes, and with it that of the film. */
+    void closing();
+    void dropped(const QStringList &paths);
+
+protected:
+    bool event(QEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
+
+private Q_SLOTS:
+    void showOrHide();
+
+private:
+    void tellSize();
+    void save() const;
+    void moved(const QPointF &position);
+    bool dragged(QEvent *event);
+
+    Engine *m_engine = nullptr;
+    QPointer<QQuickView> m_over;
+    QPointF m_pointer;
+    QSize m_filmSize;
+    /** What has been asked for the film to fit, until it is so. */
+    QSize m_wanted;
+    bool m_always = false;
+    bool m_never = false;
+};

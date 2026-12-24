@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the film is drawn as, from what the display can do.
 
+use serde_json::{Value, json};
+
 /// SDR white, in cd/m², for mpv and for BT.2408.
 pub const SDR_WHITE: f64 = 203.0;
 
@@ -110,13 +112,11 @@ impl OutputColor {
         ]
     }
 
-    /// For people.
-    pub fn summary(&self) -> String {
+    /// For the interface.
+    pub fn describe(&self) -> Value {
         match self {
-            Self::Sdr { .. } => "SDR".into(),
-            Self::Hdr { peak, untouched, .. } => {
-                format!("HDR {} cd/m²{}", peak.round(), if *untouched { ", untouched" } else { "" })
-            }
+            Self::Sdr { curve } => json!({ "hdr": false, "curve": curve }),
+            Self::Hdr { peak, untouched, .. } => json!({ "hdr": true, "peak": peak.round(), "untouched": untouched }),
         }
     }
 }

@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The window of the proof of concept: black, with the film over it and the controls over the film.
-
+#include "captionglyph.h"
 #include "engine.h"
+#include "film.h"
+#include "shadow.h"
+#include "window.h"
 
+#include <KAboutData>
+#include <KCrash>
+#include <KDBusService>
+#include <KIconTheme>
+#include <KLocalizedQmlContext>
+#include <KLocalizedString>
+#include <QApplication>
 #include <QCommandLineParser>
-#include <QGuiApplication>
+#include <QDir>
+#include <QJsonArray>
 #include <QJsonDocument>
-#include <QJsonObject>
-#include <QPainter>
 #include <QQmlContext>
-#include <QQuickView>
-#include <QRasterWindow>
+#include <QQmlEngine>
+#include <QQuickStyle>
 #include <QTimer>
 #include <qguiapplication_platform.h>
 #include <qpa/qplatformwindow_p.h>
@@ -21,120 +29,110 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-wl_surface *nativeSurface(QWindow *window)
+/** Files as seen from `folder`, and addresses. */
+QJsonArray paths(const QStringList &arguments, const QString &folder)
 {
-    auto native = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
-    return native ? native->surface() : nullptr;
+    QJsonArray paths;
+    for (const QString &argument : arguments) {
+        paths.append(Window::path(QUrl::fromUserInput(argument, folder, QUrl::AssumeLocalFile)));
+    }
+    return paths;
 }
 
-/** What QML knows of the film. */
-class Film : public QObject
+/** For the tests: writes what the engine tells, and quits when it has what was asked for. */
+void listen(Film *film, const QCommandLineParser &parser)
 {
-    Q_OBJECT
-    Q_PROPERTY(QVariantMap state MEMBER state NOTIFY changed)
-
-public:
-    Q_INVOKABLE void command(const QStringList &arguments)
-    {
-        QList<QByteArray> texts;
-        QList<const char *> pointers;
-        for (const QString &argument : arguments) {
-            texts.append(argument.toUtf8());
+    QObject::connect(film, &Film::happened, qApp, [](const QVariantMap &event) {
+        const QString name = event.value(u"event"_s).toString();
+        if (name == "measured"_L1 || name == "captured"_L1) {
+            QCoreApplication::quit();
+        } else if (name == "error"_L1) {
+            qWarning().noquote() << QJsonDocument(QJsonObject::fromVariantMap(event)).toJson(QJsonDocument::Compact);
         }
-        for (const QByteArray &text : std::as_const(texts)) {
-            pointers.append(text.constData());
-        }
-        engine_command(engine, pointers.constData(), pointers.size());
+    });
+    const QString to = parser.value(u"to"_s);
+    if (parser.isSet(u"measure"_s)) {
+        film->ask({{u"do"_s, u"measure"_s}, {u"seconds"_s, parser.value(u"measure"_s).toDouble()}, {u"to"_s, to}});
     }
-
-    void tell(const QByteArray &message)
-    {
-        const QVariantMap changes = QJsonDocument::fromJson(message).object().toVariantMap();
-        for (auto it = changes.cbegin(); it != changes.cend(); ++it) {
-            state.insert(it.key(), it.value());
-        }
-        Q_EMIT changed(changes);
+    if (parser.isSet(u"capture"_s)) {
+        // Of the frame with the colour just agreed on.
+        auto timer = new QTimer(film);
+        QObject::connect(timer, &QTimer::timeout, film, [=] {
+            if (!film->value(u"output"_s).toMap().isEmpty()) {
+                timer->stop();
+                QTimer::singleShot(500, film, [=] {
+                    film->ask({{u"do"_s, u"capture"_s}, {u"to"_s, to}});
+                });
+            }
+        });
+        timer->start(50);
     }
-
-    Engine *engine = nullptr;
-    QVariantMap state;
-
-Q_SIGNALS:
-    void changed(const QVariantMap &changes);
-};
-
-class Window : public QRasterWindow
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE void toggleFullScreen()
-    {
-        setVisibility(visibility() == FullScreen ? Windowed : FullScreen);
-    }
-
-Q_SIGNALS:
-    void resized();
-    void touched();
-    void keyPressed(int key);
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter(this).fillRect(QRect(QPoint(), size()), Qt::black);
-    }
-    void resizeEvent(QResizeEvent *event) override
-    {
-        QRasterWindow::resizeEvent(event);
-        Q_EMIT resized();
-    }
-    void mouseMoveEvent(QMouseEvent *) override
-    {
-        Q_EMIT touched();
-    }
-    void mouseDoubleClickEvent(QMouseEvent *) override
-    {
-        toggleFullScreen();
-    }
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        Q_EMIT keyPressed(event->key());
-    }
-};
+}
 }
 
 int main(int argc, char *argv[])
 {
-    QGuiApplication application(argc, argv);
-    application.setApplicationName(u"mediaplayer"_s);
+    KIconTheme::initTheme();
+    QApplication application(argc, argv);
     // Qt sets the user's, and mpv does not read decimals with a comma.
     std::setlocale(LC_NUMERIC, "C");
 
+    // When running from the build directory, translations are not installed yet.
+    const QDir buildLocale(QCoreApplication::applicationDirPath() + "/../locale"_L1);
+    if (buildLocale.exists()) {
+        KLocalizedString::addDomainLocaleDir("mediaplayer", buildLocale.absolutePath());
+    }
+    KLocalizedString::setApplicationDomain("mediaplayer");
+    KAboutData about(u"mediaplayer"_s, i18nc("@title application name", "Media Player"), QStringLiteral(VERSION));
+    about.setOrganizationDomain("plasmacenter");
+    about.setDesktopFileName(u"mediaplayer"_s);
+    about.setLicense(KAboutLicense::GPL_V3, KAboutLicense::OrLaterVersions);
+    KAboutData::setApplicationData(about);
+    QApplication::setWindowIcon(QIcon::fromTheme(u"mediaplayer"_s, QIcon(u":/qt/qml/org/mediaplayer/ui/mediaplayer.svg"_s)));
+    KCrash::initialize();
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+        QQuickStyle::setStyle(u"org.kde.desktop"_s);
+    }
+
     QCommandLineParser parser;
-    parser.addHelpOption();
-    parser.addPositionalArgument(u"film"_s, u"What to play."_s);
+    about.setupCommandLine(&parser);
+    parser.addPositionalArgument(u"films"_s, i18nc("@info:shell", "What to play: files, folders, lists or addresses"), u"[films…]"_s);
+    const auto hidden = [](const QStringList &names, const QString &description, const QString &value) {
+        QCommandLineOption option(names, description, value);
+        option.setFlags(QCommandLineOption::HiddenFromHelp);
+        return option;
+    };
     parser.addOptions({
-        {{u"o"_s, u"option"_s}, u"Option of mpv, as name=value."_s, u"option"_s},
-        {u"fullscreen"_s, u"Start in full screen."_s},
-        {u"size"_s, u"Of the window, in pixels."_s, u"WxH"_s},
-        {u"controls"_s, u"auto, always or never."_s, u"when"_s, u"auto"_s},
-        {u"measure"_s, u"Measure this many seconds and quit."_s, u"seconds"_s},
-        {u"capture"_s, u"Save the frame in which it is paused and quit."_s},
-        {u"to"_s, u"File for --measure and --capture."_s, u"file"_s, u"out"_s},
+        {{u"o"_s, u"option"_s}, i18nc("@info:shell", "Option of mpv, over those of the settings"), u"name=value"_s},
+        {u"fullscreen"_s, i18nc("@info:shell", "Start in full screen")},
+        {u"new-window"_s, i18nc("@info:shell", "Do not use the window that is already open")},
+        // For the tests.
+        hidden({u"controls"_s}, u"auto, always or never."_s, u"when"_s),
+        hidden({u"measure"_s}, u"Measure this many seconds and quit."_s, u"seconds"_s),
+        hidden({u"to"_s}, u"File for --measure and --capture."_s, u"file"_s),
     });
+    QCommandLineOption capture(u"capture"_s, u"Save the first frame and quit."_s);
+    capture.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(capture);
     parser.process(application);
+    about.processCommandLine(&parser);
+
+    const bool testing = parser.isSet(u"measure"_s) || parser.isSet(capture) || parser.isSet(u"controls"_s);
+    KDBusService service(testing || parser.isSet(u"new-window"_s) ? KDBusService::Multiple : KDBusService::Unique);
 
     Window window;
-    window.setTitle(u"Reproductor multimedia"_s);
-    window.resize(1280, 720);
-    if (const QStringList size = parser.value(u"size"_s).split(u'x'); size.size() == 2) {
-        window.resize((QSizeF(size[0].toInt(), size[1].toInt()) / window.devicePixelRatio()).toSize());
+    window.setTitle(about.displayName());
+    window.restore();
+    new Shadow(&window);
+    if (parser.isSet(u"fullscreen"_s)) {
+        window.showFullScreen();
+    } else {
+        window.show();
     }
-    parser.isSet(u"fullscreen"_s) ? window.showFullScreen() : window.show();
 
     auto wayland = application.nativeInterface<QNativeInterface::QWaylandApplication>();
-    wl_surface *parent = nativeSurface(&window);
-    if (!wayland || !parent) {
+    auto native = window.nativeInterface<QNativeInterface::Private::QWaylandWindow>();
+    if (!wayland || !native || !native->surface()) {
         qCritical("This needs a Wayland session.");
         return 1;
     }
@@ -147,110 +145,65 @@ int main(int argc, char *argv[])
         pointers.append(option.constData());
     }
     Film film;
-    const auto tell = [](void *data, const char *message) {
-        auto film = static_cast<Film *>(data);
-        QMetaObject::invokeMethod(
-            film,
-            [film, message = QByteArray(message)] {
-                film->tell(message);
-            },
-            Qt::QueuedConnection);
+    const auto tell = [](void *film, const char *message) {
+        static_cast<Film *>(film)->tell(message);
     };
-    film.engine = engine_create(wayland->display(), parent, pointers.constData(), pointers.size(), tell, &film);
-    if (!film.engine) {
+    std::unique_ptr<Engine, decltype(&engine_destroy)> engine(
+        engine_create(wayland->display(), native->surface(), pointers.constData(), pointers.size(), tell, &film),
+        engine_destroy);
+    if (!engine) {
         return 1;
     }
+    film.setEngine(engine.get());
 
-    const auto resize = [&] {
-        const QSize pixels = (QSizeF(window.size()) * window.devicePixelRatio()).toSize();
-        engine_resize(film.engine, window.width(), window.height(), pixels.width(), pixels.height(), window.visibility() == QWindow::FullScreen);
-    };
-    QObject::connect(&window, &Window::resized, &film, resize);
-    QObject::connect(&window, &QWindow::visibilityChanged, &film, resize);
-    resize();
+    qmlRegisterType<CaptionGlyph>("org.mediaplayer.core", 1, 0, "CaptionGlyph");
+    QQuickView over;
+    over.setParent(&window);
+    // A click on it would take the keyboard away from the window.
+    over.setFlag(Qt::WindowDoesNotAcceptFocus);
+    over.setColor(Qt::transparent);
+    over.setResizeMode(QQuickView::SizeRootObjectToView);
+    KLocalization::setupLocalizedContext(over.engine());
+    over.rootContext()->setContextProperty(u"film"_s, &film);
+    over.rootContext()->setContextProperty(u"host"_s, &window);
 
-    // A window of its own, and not part of the film's: hidden, there is nothing to blend.
-    QQuickView controls;
-    controls.setParent(&window);
-    controls.setColor(Qt::transparent);
-    controls.setResizeMode(QQuickView::SizeRootObjectToView);
-    controls.setInitialProperties({{u"film"_s, QVariant::fromValue(&film)}, {u"window"_s, QVariant::fromValue(&window)}});
-    controls.loadFromModule("org.mediaplayer.ui", "Controls");
-    const auto place = [&] {
-        constexpr int height = 96;
-        controls.setGeometry(0, window.height() - height, window.width(), height);
-    };
-    QObject::connect(&window, &Window::resized, &controls, place);
-    place();
-    const QString when = parser.value(u"controls"_s);
-    QTimer idle;
-    idle.setSingleShot(true);
-    idle.setInterval(2500);
-    QObject::connect(&idle, &QTimer::timeout, &controls, &QWindow::hide);
-    const auto show = [&] {
-        if (when == "never"_L1) {
-            return;
-        }
-        if (!controls.isVisible()) {
-            controls.show();
-            engine_place_below(film.engine, nativeSurface(&controls));
-            window.update();
-        }
-        if (when == "auto"_L1) {
-            idle.start();
+    // Before the interface, which does not have to be there for the film to start.
+    const auto open = [&](const QStringList &arguments, const QString &folder) {
+        if (!arguments.isEmpty()) {
+            film.insert(u"loaded"_s, true);
+            film.ask({{u"do"_s, u"open"_s}, {u"paths"_s, paths(arguments, folder)}});
         }
     };
-    QObject::connect(&window, &Window::touched, &controls, show);
-    QObject::connect(&window, &Window::keyPressed, &film, [&](int key) {
-        switch (key) {
-        case Qt::Key_Space:
-            film.command({u"cycle"_s, u"pause"_s});
-            break;
-        case Qt::Key_Left:
-            film.command({u"seek"_s, u"-5"_s});
-            break;
-        case Qt::Key_Right:
-            film.command({u"seek"_s, u"5"_s});
-            break;
-        case Qt::Key_F:
-        case Qt::Key_F11:
-            window.toggleFullScreen();
-            break;
-        case Qt::Key_Escape:
-            window.showNormal();
-            break;
-        default:
-            break;
-        }
-        show();
+    open(parser.positionalArguments(), QDir::currentPath());
+    listen(&film, parser);
+    QObject::connect(&service, &KDBusService::activateRequested, &window, [&](const QStringList &arguments, const QString &folder) {
+        open(arguments.mid(1), folder);
+        window.raise();
+        window.requestActivate();
     });
-    show();
 
-    QObject::connect(&film, &Film::changed, &application, [&](const QVariantMap &changes) {
-        for (const auto &name : {u"display"_s, u"output"_s, u"refreshRate"_s, u"hwdec-current"_s, u"colorRefused"_s, u"error"_s}) {
-            if (changes.value(name).isValid() && !changes.value(name).isNull()) {
-                qInfo().noquote() << name << QJsonDocument(QJsonObject::fromVariantMap({{name, changes.value(name)}})).toJson(QJsonDocument::Compact);
-            }
-        }
-        if (changes.contains(u"measured"_s) || changes.contains(u"captured"_s)) {
-            application.quit();
-        } else if (changes.contains(u"output"_s) && parser.isSet(u"capture"_s)) {
-            // The frame with the colour just agreed on.
-            QTimer::singleShot(500, &film, [&] {
-                engine_capture(film.engine, parser.value(u"to"_s).toUtf8().constData());
-            });
-        }
-    });
-    if (const QStringList films = parser.positionalArguments(); !films.isEmpty()) {
-        engine_load(film.engine, films.first().toUtf8().constData());
-        if (parser.isSet(u"measure"_s)) {
-            engine_measure(film.engine, parser.value(u"measure"_s).toDouble(), parser.value(u"to"_s).toUtf8().constData());
-        }
+    over.loadFromModule("org.mediaplayer.ui", "Main");
+    if (!over.rootObject()) {
+        return 1;
     }
-
-    const int status = application.exec();
-    engine_destroy(film.engine);
-    return status;
+    if (parser.isSet(u"controls"_s) && parser.value(u"controls"_s) != "auto"_L1) {
+        window.setAlways(parser.value(u"controls"_s) == "always"_L1);
+    }
+    window.setUp(engine.get(), &over);
+    QObject::connect(&window, &Window::closing, &film, [&] {
+        film.setEngine(nullptr);
+        engine.reset();
+    });
+    QObject::connect(&film, &Film::told, &window, [&](const QVariantMap &changes) {
+        if (changes.contains(u"videoParams"_s)) {
+            const QVariantMap video = changes.value(u"videoParams"_s).toMap();
+            window.setFilmSize({video.value(u"dw"_s).toInt(), video.value(u"dh"_s).toInt()});
+        }
+        if (changes.contains(u"title"_s) || changes.contains(u"loaded"_s)) {
+            const QString title = film.value(u"title"_s).toString();
+            const QString name = KAboutData::applicationData().displayName();
+            window.setTitle(film.value(u"loaded"_s).toBool() && !title.isEmpty() ? u"%1 — %2"_s.arg(title, name) : name);
+        }
+    });
+    return application.exec();
 }
-
-#include "main.moc"

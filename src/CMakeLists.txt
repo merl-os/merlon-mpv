@@ -1,0 +1,32 @@
+add_executable(mediaplayer
+    captionglyph.cpp
+    film.cpp
+    main.cpp
+    shadow.cpp
+    window.cpp
+)
+file(GLOB icons RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg)
+file(GLOB pages RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml)
+set_source_files_properties(qml/Actions.qml qml/Format.qml qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+foreach(page ${pages})
+    get_filename_component(name ${page} NAME)
+    set_source_files_properties(${page} PROPERTIES QT_RESOURCE_ALIAS ${name})
+endforeach()
+set_source_files_properties(${PROJECT_SOURCE_DIR}/data/mediaplayer.svg PROPERTIES QT_RESOURCE_ALIAS mediaplayer.svg)
+qt_add_qml_module(mediaplayer
+    URI org.mediaplayer.ui
+    VERSION 1.0
+    NO_PLUGIN
+    QML_FILES ${pages}
+    RESOURCES ${icons} ${PROJECT_SOURCE_DIR}/data/mediaplayer.svg
+)
+target_compile_definitions(mediaplayer PRIVATE VERSION="${PROJECT_VERSION}")
+target_link_libraries(mediaplayer PRIVATE
+    engine
+    Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
+    KF6::CoreAddons KF6::Crash KF6::DBusAddons KF6::I18n KF6::I18nQml KF6::IconThemes KF6::WindowSystem
+)
+# The libraries that dev.sh leaves next to the program go before those of the system, also for each other.
+set_target_properties(mediaplayer PROPERTIES BUILD_RPATH "$ORIGIN/../runtime" BUILD_RPATH_USE_ORIGIN ON)
+target_link_options(mediaplayer PRIVATE -Wl,--disable-new-dtags)
+install(TARGETS mediaplayer ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
