@@ -120,6 +120,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct VideoSurface {
     shared: Arc<Shared>,
     connection: Connection,
+    parent: WlSurface,
     subsurface: WlSubsurface,
     thread: Option<JoinHandle<()>>,
 }
@@ -221,7 +222,7 @@ impl VideoSurface {
             skipped: false,
         };
         let thread = std::thread::Builder::new().name("video".into()).spawn(move || video.run(&ready))?;
-        let video = Self { shared, connection, subsurface, thread: Some(thread) };
+        let video = Self { shared, connection, parent, subsurface, thread: Some(thread) };
         // Without its output, mpv would open a window of its own.
         started.recv()??;
         Ok(video)
@@ -272,6 +273,11 @@ impl VideoSurface {
 
     pub fn connection(&self) -> &Connection {
         &self.connection
+    }
+
+    /// The one of the window.
+    pub fn window(&self) -> &WlSurface {
+        &self.parent
     }
 
     pub fn clock(&self) -> PresentClock {

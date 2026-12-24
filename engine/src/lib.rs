@@ -5,6 +5,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 mod actions;
+mod awake;
 mod clock;
 mod color;
 mod control;

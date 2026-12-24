@@ -2,6 +2,7 @@ add_executable(mediaplayer
     captionglyph.cpp
     film.cpp
     main.cpp
+    mpris.cpp
     shadow.cpp
     window.cpp
 )
@@ -23,7 +24,7 @@ qt_add_qml_module(mediaplayer
 target_compile_definitions(mediaplayer PRIVATE VERSION="${PROJECT_VERSION}")
 target_link_libraries(mediaplayer PRIVATE
     engine
-    Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
+    Qt6::DBus Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
     KF6::CoreAddons KF6::Crash KF6::DBusAddons KF6::I18n KF6::I18nQml KF6::IconThemes KF6::WindowSystem
 )
 # The libraries that dev.sh leaves next to the program go before those of the system, also for each other.

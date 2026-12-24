@@ -6,6 +6,7 @@
 //! `poke backdrop` is the desktop that is seen behind. The positions are in the coordinates of the screen, and the waits in ms.
 
 mod backdrop;
+mod idle;
 
 use std::{process::Command, thread::sleep, time::Duration};
 use wayland_client::{
@@ -139,6 +140,11 @@ fn main() {
             "shot" => {
                 let status = Command::new("spectacle").args(["-b", "-n", "-f", "-o", &next()]).status();
                 assert!(status.is_ok_and(|status| status.success()));
+            }
+            // Says if the screen would go off after this long.
+            "idle" => idle::tell(&connection, next().parse().unwrap()),
+            "run" => {
+                Command::new("sh").args(["-c", &next()]).status().unwrap();
             }
             _ => panic!("{action}?"),
         }

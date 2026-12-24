@@ -4,6 +4,7 @@
 
 use crate::{
     actions::{ACTIONS, Keys},
+    awake::Awake,
     history::History,
     mpv::{Event, Mpv},
     output::{DisplayColor, FilmColor, OutputColor, SDR_WHITE, sdr_curve},
@@ -151,6 +152,7 @@ pub struct Director {
     /// How much later than mpv believes the picture is seen, in seconds.
     lag: f64,
 
+    awake: Option<Awake>,
     pub capture: Option<PathBuf>,
     measure: Option<Measure>,
 }
@@ -231,6 +233,9 @@ impl Director {
     }
 
     pub fn new(mpv: Arc<Mpv>, video: Arc<VideoSurface>, started: Started, tell: Box<dyn Fn(&Value) + Send>) -> Self {
+        let awake = Awake::new(video.connection(), video.window())
+            .inspect_err(|error| eprintln!("mediaplayer: the screen may go off: {error}"))
+            .ok();
         Self {
             mpv,
             video,
@@ -258,6 +263,7 @@ impl Director {
             subtitle_height: 100.0,
             covered: 0.0,
             lag: 0.0,
+            awake,
             capture: None,
             measure: None,
         }
@@ -295,6 +301,16 @@ impl Director {
                 }
             }
             self.keep_measuring();
+            self.stay_awake();
+        }
+    }
+
+    fn stay_awake(&mut self) {
+        // The cover of a song is not worth a screen.
+        let picture = self.tracks.iter().any(|track| track.kind == "video" && track.selected);
+        let going = self.film.is_some() && !self.paused && !self.ended && picture;
+        if let Some(awake) = &mut self.awake {
+            awake.keep(going);
         }
     }
 
@@ -613,7 +629,7 @@ fn track(track: &Value) -> Option<Track> {
     Some(Track {
         kind: track["type"].as_str()?.to_owned(),
         id: track["id"].as_i64()?,
-        selected: track["selected"] == true && track["main-selection"] != 1,
+        selected: track["selected"] == true && track["main-selection"] != 1 && track["albumart"] != true,
     })
 }
 

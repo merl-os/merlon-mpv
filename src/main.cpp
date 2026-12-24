@@ -2,6 +2,7 @@
 #include "captionglyph.h"
 #include "engine.h"
 #include "film.h"
+#include "mpris.h"
 #include "shadow.h"
 #include "window.h"
 
@@ -190,6 +191,7 @@ int main(int argc, char *argv[])
         window.setAlways(parser.value(u"controls"_s) == "always"_L1);
     }
     window.setUp(engine.get(), &over);
+    new Mpris(&film, &window);
     QObject::connect(&window, &Window::closing, &film, [&] {
         film.setEngine(nullptr);
         engine.reset();
