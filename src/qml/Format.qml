@@ -82,6 +82,15 @@ QtObject {
         parts.push(track.external ? i18nc("@info the track is in a file of its own", "in another file") : "");
         return parts.filter(part => part).join(" · ");
     }
+    /** Those of mpv, for people. */
+    function reason(text: string): string {
+        switch (text) {
+        case "loading failed": return i18nc("@info why it is not played", "it cannot be read");
+        case "unrecognized file format": return i18nc("@info why it is not played", "it is not a video, or not one that is known");
+        case "no audio or video data played": return i18nc("@info why it is not played", "it has neither picture nor sound");
+        }
+        return text;
+    }
     /** What the screen of notices says of something that has been changed. */
     function osd(id: string, value: var): var {
         const tracks = kind => film.trackList.find(track => track.type === kind && track.id === value);

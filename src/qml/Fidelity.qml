@@ -201,7 +201,7 @@ QtObject {
             ] },
             { id: "drawing", name: i18nc("@label step of the picture", "Drawing"), lines: [
                 same ? i18nc("@info", "Pixel by pixel, without scaling") : i18nc("@info", "Scaled to %1 with %2", size(v.drawnWidth, v.drawnHeight), v.scaler),
-                hdr && !v.untouched ? join([i18nc("@info", "Brightness: %1", v.toneMapping), v.scenePeak > 0 ? i18nc("@info", "this scene, %1", nits(v.scenePeak)) : ""]) : "",
+                hdr && !v.untouched ? join([i18nc("@info", "Tone mapping: %1", v.toneMapping), v.scenePeak > 0 ? i18nc("@info", "this scene, %1", nits(v.scenePeak)) : ""]) : "",
                 v.milliseconds > 0 ? i18nc("@info", "%1 ms per frame, on %2", Format.brief(v.milliseconds, 1), v.renderer.split("/")[0]) : "",
             ] },
             { id: "output", name: i18nc("@label step of the picture", "Output"), lines: [

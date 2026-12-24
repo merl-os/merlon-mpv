@@ -34,6 +34,7 @@ target_include_directories(engine INTERFACE engine/include)
 target_link_libraries(engine INTERFACE ${ENGINE} PkgConfig::Libraries)
 
 add_subdirectory(src)
+ki18n_install(po)
 install(FILES data/mediaplayer.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

@@ -104,7 +104,7 @@ Item {
     function explain(error: var): string {
         const name = String(error.path ?? "").split("/").pop();
         switch (error.kind) {
-        case "film": return i18nc("@info", "“%1” could not be played: %2.", name, error.text);
+        case "film": return i18nc("@info", "“%1” could not be played: %2.", name, Format.reason(error.text));
         case "empty": return i18nc("@info", "There are no videos in “%1”.", name);
         case "subtitle": return i18nc("@info", "Those subtitles could not be loaded: %1.", error.text);
         case "picture": return i18nc("@info", "The picture could not be saved: %1.", error.text);

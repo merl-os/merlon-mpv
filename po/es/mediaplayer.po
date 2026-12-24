@@ -1,0 +1,1542 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: mediaplayer\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+msgctxt "@title application name"
+msgid "Media Player"
+msgstr "Reproductor multimedia"
+
+msgctxt "@info:shell"
+msgid "What to play: files, folders, lists or addresses"
+msgstr "Qué reproducir: archivos, carpetas, listas o direcciones"
+
+msgctxt "@info:shell"
+msgid "Option of mpv, over those of the settings"
+msgstr "Opción de mpv, por encima de la configuración"
+
+msgctxt "@info:shell"
+msgid "Start in full screen"
+msgstr "Empezar en pantalla completa"
+
+msgctxt "@info:shell"
+msgid "Do not use the window that is already open"
+msgstr "No usar la ventana que ya está abierta"
+
+msgctxt "@action"
+msgid "Open files…"
+msgstr "Abrir archivos…"
+
+msgctxt "@action"
+msgid "Open an address…"
+msgstr "Abrir una dirección…"
+
+msgctxt "@action"
+msgid "Load subtitles…"
+msgstr "Cargar subtítulos…"
+
+msgctxt "@action"
+msgid "Save a picture of the video"
+msgstr "Guardar una imagen del vídeo"
+
+msgctxt "@action"
+msgid "Close the video"
+msgstr "Cerrar el vídeo"
+
+msgctxt "@action"
+msgid "Quit"
+msgstr "Salir"
+
+msgctxt "@action"
+msgid "Play or pause"
+msgstr "Reproducir o pausar"
+
+msgctxt "@action"
+msgid "Stop"
+msgstr "Detener"
+
+msgctxt "@action"
+msgid "Back %1 s"
+msgstr "Retroceder %1 s"
+
+msgctxt "@action"
+msgid "Forward %1 s"
+msgstr "Avanzar %1 s"
+
+msgctxt "@action"
+msgid "Previous frame"
+msgstr "Fotograma anterior"
+
+msgctxt "@action"
+msgid "Next frame"
+msgstr "Fotograma siguiente"
+
+msgctxt "@action"
+msgid "Go to the beginning"
+msgstr "Ir al principio"
+
+msgctxt "@action"
+msgid "Go to…"
+msgstr "Ir a…"
+
+msgctxt "@action"
+msgid "Previous chapter or video"
+msgstr "Capítulo o vídeo anterior"
+
+msgctxt "@action"
+msgid "Next chapter or video"
+msgstr "Capítulo o vídeo siguiente"
+
+msgctxt "@action"
+msgid "Previous video"
+msgstr "Vídeo anterior"
+
+msgctxt "@action"
+msgid "Next video"
+msgstr "Vídeo siguiente"
+
+msgctxt "@action"
+msgid "Slower"
+msgstr "Más despacio"
+
+msgctxt "@action"
+msgid "Faster"
+msgstr "Más deprisa"
+
+msgctxt "@action"
+msgid "Normal speed"
+msgstr "Velocidad normal"
+
+msgctxt "@action"
+msgid "Repeat from here (A)"
+msgstr "Repetir desde aquí (A)"
+
+msgctxt "@action"
+msgid "Repeat up to here (B)"
+msgstr "Repetir hasta aquí (B)"
+
+msgctxt "@action"
+msgid "Stop repeating A-B"
+msgstr "Dejar de repetir A-B"
+
+msgctxt "@action"
+msgid "Repeat the video"
+msgstr "Repetir el vídeo"
+
+msgctxt "@action"
+msgid "Louder"
+msgstr "Subir el volumen"
+
+msgctxt "@action"
+msgid "Quieter"
+msgstr "Bajar el volumen"
+
+msgctxt "@action"
+msgid "Mute"
+msgstr "Silenciar"
+
+msgctxt "@action"
+msgid "Next audio track"
+msgstr "Pista de audio siguiente"
+
+msgctxt "@action"
+msgid "Previous audio track"
+msgstr "Pista de audio anterior"
+
+msgctxt "@action"
+msgid "Bring the audio forward"
+msgstr "Adelantar el audio"
+
+msgctxt "@action"
+msgid "Delay the audio"
+msgstr "Retrasar el audio"
+
+msgctxt "@action"
+msgid "Show or hide the subtitles"
+msgstr "Mostrar u ocultar los subtítulos"
+
+msgctxt "@action"
+msgid "Next subtitles"
+msgstr "Subtítulos siguientes"
+
+msgctxt "@action"
+msgid "Previous subtitles"
+msgstr "Subtítulos anteriores"
+
+msgctxt "@action"
+msgid "Bring the subtitles forward"
+msgstr "Adelantar los subtítulos"
+
+msgctxt "@action"
+msgid "Delay the subtitles"
+msgstr "Retrasar los subtítulos"
+
+msgctxt "@action"
+msgid "Bigger subtitles"
+msgstr "Subtítulos más grandes"
+
+msgctxt "@action"
+msgid "Smaller subtitles"
+msgstr "Subtítulos más pequeños"
+
+msgctxt "@action"
+msgid "Move the subtitles up"
+msgstr "Subir los subtítulos"
+
+msgctxt "@action"
+msgid "Move the subtitles down"
+msgstr "Bajar los subtítulos"
+
+msgctxt "@action"
+msgid "Full screen"
+msgstr "Pantalla completa"
+
+msgctxt "@action"
+msgid "Leave the full screen or what is open"
+msgstr "Salir de la pantalla completa o de lo que esté abierto"
+
+msgctxt "@action"
+msgid "Always on top"
+msgstr "Siempre visible"
+
+msgctxt "@action"
+msgid "Window at 50% of the video"
+msgstr "Ventana al 50 % del vídeo"
+
+msgctxt "@action"
+msgid "Window at 100% of the video"
+msgstr "Ventana al 100 % del vídeo"
+
+msgctxt "@action"
+msgid "Window at 200% of the video"
+msgstr "Ventana al 200 % del vídeo"
+
+msgctxt "@action"
+msgid "Fidelity"
+msgstr "Fidelidad"
+
+msgctxt "@action"
+msgid "Picture"
+msgstr "Imagen"
+
+msgctxt "@action"
+msgid "Subtitles"
+msgstr "Subtítulos"
+
+msgctxt "@action"
+msgid "Playlist"
+msgstr "Lista de reproducción"
+
+msgctxt "@action"
+msgid "Audio"
+msgstr "Audio"
+
+msgctxt "@action"
+msgid "Settings"
+msgstr "Configuración"
+
+msgctxt "@action"
+msgid "All the actions and their keys"
+msgstr "Todas las acciones y sus teclas"
+
+msgctxt "@title:group of actions"
+msgid "File"
+msgstr "Archivo"
+
+msgctxt "@title:group of actions"
+msgid "Playback"
+msgstr "Reproducción"
+
+msgctxt "@title:group of actions"
+msgid "Audio"
+msgstr "Audio"
+
+msgctxt "@title:group of actions"
+msgid "Subtitles"
+msgstr "Subtítulos"
+
+msgctxt "@title:group of actions"
+msgid "View"
+msgstr "Vista"
+
+msgctxt "@info:tooltip action (key)"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+msgctxt "@title:window"
+msgid "Open an address"
+msgstr "Abrir una dirección"
+
+msgctxt "@action:button"
+msgid "Open"
+msgstr "Abrir"
+
+msgctxt "@option audio output"
+msgid "That of the system"
+msgstr "La del sistema"
+
+msgctxt "@info"
+msgid "The video has no sound."
+msgstr "El vídeo no tiene sonido."
+
+msgctxt "@title:group"
+msgid "Timing"
+msgstr "Sincronización"
+
+msgctxt "@label"
+msgid "Delay"
+msgstr "Retraso"
+
+msgctxt "@title:group"
+msgid "Output"
+msgstr "Salida"
+
+msgctxt "@option:check"
+msgid "Dolby and DTS untouched"
+msgstr "Dolby y DTS sin tocar"
+
+msgctxt "@info"
+msgid "For a receiver to decode them. The sound cannot follow the pace of the screen then, and some frames may be repeated."
+msgstr "Para que los decodifique un receptor. El sonido no puede entonces seguir el ritmo de la pantalla, y quizá se repita algún fotograma."
+
+msgctxt "@info:placeholder"
+msgid "What do you want to do?"
+msgstr "¿Qué quieres hacer?"
+
+msgctxt "@title:menu"
+msgid "Audio"
+msgstr "Audio"
+
+msgctxt "@title:menu"
+msgid "Subtitles"
+msgstr "Subtítulos"
+
+msgctxt "@option no subtitles"
+msgid "None"
+msgstr "Ninguno"
+
+msgctxt "@title:menu"
+msgid "Chapters"
+msgstr "Capítulos"
+
+msgctxt "@info"
+msgid "Chapter %1"
+msgstr "Capítulo %1"
+
+msgctxt "@title:menu"
+msgid "Speed"
+msgstr "Velocidad"
+
+msgctxt "@info speed"
+msgid "%1×"
+msgstr "%1×"
+
+msgctxt "@title:menu"
+msgid "Repeat and move"
+msgstr "Repetir y moverse"
+
+msgctxt "@title:menu"
+msgid "Window"
+msgstr "Ventana"
+
+msgctxt "@info:whatsthis"
+msgid "Volume"
+msgstr "Volumen"
+
+msgctxt "@info:tooltip"
+msgid "Panels: picture, subtitles, audio, playlist and fidelity"
+msgstr "Paneles: imagen, subtítulos, audio, lista y fidelidad"
+
+msgctxt "@action:button"
+msgid "More"
+msgstr "Más"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "@title verdict on the picture"
+msgid "Degraded"
+msgstr "Degradado"
+
+msgctxt "@title verdict on the picture"
+msgid "Adapted"
+msgstr "Adaptado"
+
+msgctxt "@title verdict on the picture"
+msgid "Faithful"
+msgstr "Fiel"
+
+msgctxt "@info"
+msgid "Quality is being lost, and it could be avoided."
+msgstr "Se está perdiendo calidad y se podría evitar."
+
+msgctxt "@info"
+msgid "The video does not reach the screen as it is. These are the reasons."
+msgstr "El vídeo no llega a la pantalla tal como es. Estos son los motivos."
+
+msgctxt "@info"
+msgid "What reaches the screen is what the video has."
+msgstr "A la pantalla llega lo que tiene el vídeo."
+
+msgctxt "@info"
+msgid "The player gives exactly what the video has. What comes after cannot be fully checked."
+msgstr "El reproductor entrega lo que tiene el vídeo. Lo que viene después no se puede comprobar del todo."
+
+msgctxt "@info refresh rate"
+msgid "%1 Hz"
+msgstr "%1 Hz"
+
+msgctxt "@info brightness"
+msgid "%1 nits"
+msgstr "%1 nits"
+
+msgctxt "@info frames per second"
+msgid "%1 fps"
+msgstr "%1 fps"
+
+msgctxt "@action:button"
+msgid "Screen settings"
+msgstr "Configuración de pantalla"
+
+msgctxt "@title"
+msgid "Dolby Vision without its second layer"
+msgstr "Dolby Vision sin su segunda capa"
+
+msgctxt "@info"
+msgid "This video keeps part of the picture in a layer that no free decoder can add. What is seen is the first one, with its Dolby Vision data."
+msgstr "Este vídeo guarda parte de la imagen en una capa que ningún decodificador libre sabe añadir. Se ve la primera, con sus datos de Dolby Vision."
+
+msgctxt "@title"
+msgid "Interlaced video"
+msgstr "Vídeo entrelazado"
+
+msgctxt "@info"
+msgid "Moving edges look like a comb."
+msgstr "Los bordes que se mueven se ven como un peine."
+
+msgctxt "@action:button"
+msgid "Deinterlace"
+msgstr "Desentrelazar"
+
+msgctxt "@title"
+msgid "Decoded by the processor"
+msgstr "Lo decodifica el procesador"
+
+msgctxt "@info"
+msgid "The graphics card does not know this format. It looks the same, but it takes more power."
+msgstr "La tarjeta gráfica no conoce este formato. Se ve igual, pero gasta más."
+
+msgctxt "@info in the last seconds"
+msgid "In the last few seconds. The processor does not have time to decode them."
+msgstr "En los últimos segundos. Al procesador no le da tiempo a decodificarlos."
+
+msgctxt "@info in the last seconds"
+msgid "In the last few seconds. The computer does not have time to draw them."
+msgstr "En los últimos segundos. Al equipo no le da tiempo a dibujarlos."
+
+msgctxt "@title"
+msgid "HDR converted to SDR"
+msgstr "HDR convertido a SDR"
+
+msgctxt "@info"
+msgid "The screen has no HDR."
+msgstr "La pantalla no tiene HDR."
+
+msgctxt "@info"
+msgid "HDR is on, but the screen cannot go above its own white."
+msgstr "El HDR está activado, pero la pantalla no puede pasar de su propio blanco."
+
+msgctxt "@info"
+msgid "The HDR of the screen is off. With %1 at most, turning it on would gain little."
+msgstr "El HDR de la pantalla está desactivado. Con %1 como mucho, activarlo aportaría poco."
+
+msgctxt "@info"
+msgid "The HDR of the screen is off."
+msgstr "El HDR de la pantalla está desactivado."
+
+msgctxt "@title"
+msgid "Brighter than the screen"
+msgstr "Más brillante que la pantalla"
+
+msgctxt "@info"
+msgid "The video goes up to %1 and the screen to %2. The highlights are compressed."
+msgstr "El vídeo llega a %1 y la pantalla a %2. Las luces más altas se comprimen."
+
+msgctxt "@info"
+msgid "The video does not say how bright it gets, and the screen goes up to %1. The highlights may be compressed."
+msgstr "El vídeo no dice cuánto brilla y la pantalla llega a %1. Puede que las luces más altas se compriman."
+
+msgctxt "@title"
+msgid "Colours that do not fit"
+msgstr "Colores que no caben"
+
+msgctxt "@info"
+msgid "The video has more colours than those of SDR. The most vivid ones are brought down."
+msgstr "El vídeo tiene más colores que los de SDR. Los más vivos se rebajan."
+
+msgctxt "@title"
+msgid "Converted gamma"
+msgstr "Gamma convertida"
+
+msgctxt "@info"
+msgid "You have chosen to convert it, and it lightens the shadows."
+msgstr "Has elegido convertirla, y eso aclara las sombras."
+
+msgctxt "@action:button"
+msgid "Do not convert"
+msgstr "No convertir"
+
+msgctxt "@title"
+msgid "Adjusted picture"
+msgstr "Imagen ajustada"
+
+msgctxt "@info"
+msgid "You have changed the brightness, the contrast or the colour."
+msgstr "Has cambiado el brillo, el contraste o el color."
+
+msgctxt "@action:button"
+msgid "Leave as it is"
+msgstr "Dejarla como es"
+
+msgctxt "@title"
+msgid "Smoothed bands"
+msgstr "Bandas suavizadas"
+
+msgctxt "@info"
+msgid "It improves the skies of a video with little quality, but it takes fine detail."
+msgstr "Mejora los cielos de un vídeo con poca calidad, pero quita detalle fino."
+
+msgctxt "@action:button"
+msgid "Turn off"
+msgstr "Desactivar"
+
+msgctxt "@title"
+msgid "Blended frames"
+msgstr "Fotogramas mezclados"
+
+msgctxt "@info"
+msgid "It evens out the movement with frames that the video does not have."
+msgstr "Iguala el movimiento con fotogramas que el vídeo no tiene."
+
+msgctxt "@title"
+msgid "With shaders"
+msgstr "Con sombreadores"
+
+msgctxt "@info"
+msgid "The ones in your settings change the picture."
+msgstr "Los de tu configuración cambian la imagen."
+
+msgctxt "@action:button"
+msgid "Remove them"
+msgstr "Quitarlos"
+
+msgctxt "@title"
+msgid "Deinterlaced"
+msgstr "Desentrelazado"
+
+msgctxt "@info"
+msgid "Half of each frame is worked out from the others. The screen cannot show it as it is."
+msgstr "La mitad de cada fotograma se calcula a partir de los demás. La pantalla no puede mostrarlo tal como es."
+
+msgctxt "@title"
+msgid "Other proportions"
+msgstr "Otras proporciones"
+
+msgctxt "@info"
+msgid "It is not shown with those that the video says."
+msgstr "No se ve con las que dice el vídeo."
+
+msgctxt "@action:button"
+msgid "Its own"
+msgstr "Las suyas"
+
+msgctxt "@title"
+msgid "Cropped"
+msgstr "Recortado"
+
+msgctxt "@info"
+msgid "Part of the picture is left out to fill the screen."
+msgstr "Parte de la imagen queda fuera para llenar la pantalla."
+
+msgctxt "@action:button"
+msgid "Show all"
+msgstr "Ver todo"
+
+msgctxt "@title"
+msgid "At another speed"
+msgstr "A otra velocidad"
+
+msgctxt "@info"
+msgid "It goes at %1×."
+msgstr "Va a %1×."
+
+msgctxt "@action:button"
+msgid "Normal speed"
+msgstr "Velocidad normal"
+
+msgctxt "@title"
+msgid "Smaller than the video"
+msgstr "Más pequeño que el vídeo"
+
+msgctxt "@info"
+msgid "It is seen at %1% of its size, without its finest detail."
+msgstr "Se ve al %1 % de su tamaño, sin su detalle más fino."
+
+msgctxt "@info"
+msgid "The screen has fewer pixels than the video. It is seen at %1% of its size."
+msgstr "La pantalla tiene menos píxeles que el vídeo. Se ve al %1 % de su tamaño."
+
+msgctxt "@action:button"
+msgid "Full screen"
+msgstr "Pantalla completa"
+
+msgctxt "@title"
+msgid "Plasma does not know what it gets"
+msgstr "Plasma no sabe lo que recibe"
+
+msgctxt "@info"
+msgid "It has not accepted the description of the colours, so it may show them wrong."
+msgstr "No ha aceptado la descripción de los colores, así que quizá los muestre mal."
+
+msgctxt "@title"
+msgid "%1 bits instead of %2"
+msgstr "%1 bits en vez de %2"
+
+msgctxt "@info"
+msgid "The graphics card does not give more here. The difference is spread as very fine noise, so that no bands are seen."
+msgstr "La tarjeta gráfica no da más aquí. La diferencia se reparte como un ruido muy fino, para que no se vean bandas."
+
+msgctxt "@title"
+msgid "Night light"
+msgstr "Luz nocturna"
+
+msgctxt "@info"
+msgid "Plasma makes the screen warmer, at %1 K: no colour is what it should be."
+msgstr "Plasma pone la pantalla más cálida, a %1 K: ningún color es el que debería."
+
+msgctxt "@action:button"
+msgid "Pause it"
+msgstr "Pausarla"
+
+msgctxt "@title"
+msgid "Unknown screen"
+msgstr "Pantalla desconocida"
+
+msgctxt "@info"
+msgid "Plasma does not say how it is."
+msgstr "Plasma no dice cómo es."
+
+msgctxt "@title"
+msgid "Screen without a profile"
+msgstr "Pantalla sin perfil"
+
+msgctxt "@info"
+msgid "Plasma takes its colours for the usual ones of HDR, without knowing. With a colour profile, it would correct them."
+msgstr "Plasma da por hecho que sus colores son los habituales del HDR, sin saberlo. Con un perfil de color, los corregiría."
+
+msgctxt "@info"
+msgid "Plasma takes its colours for the usual ones (sRGB), without knowing. With a colour profile, it would correct them."
+msgstr "Plasma da por hecho que sus colores son los habituales (sRGB), sin saberlo. Con un perfil de color, los corregiría."
+
+msgctxt "@title"
+msgid "Variable frame rate"
+msgstr "Fotogramas por segundo variables"
+
+msgctxt "@info"
+msgid "The video does not have a fixed one, so its movement cannot be checked."
+msgstr "El vídeo no los tiene fijos, así que no se puede comprobar su movimiento."
+
+msgctxt "@title"
+msgid "Uneven movement"
+msgstr "Movimiento irregular"
+
+msgctxt "@info"
+msgid "%1 do not fit in %2: some frames last longer than others. The screen can go at %3."
+msgstr "%1 no encajan en %2: unos fotogramas duran más que otros. La pantalla puede ir a %3."
+
+msgctxt "@info"
+msgid "%1 do not fit in %2: some frames last longer than others. At this size, the screen has nothing better."
+msgstr "%1 no encajan en %2: unos fotogramas duran más que otros. Con este tamaño, la pantalla no tiene nada mejor."
+
+msgctxt "@title"
+msgid "Screen too slow"
+msgstr "Pantalla demasiado lenta"
+
+msgctxt "@info"
+msgid "The video goes at %1 and the screen at %2: not all frames are seen. The screen can go at %3."
+msgstr "El vídeo va a %1 y la pantalla a %2: no se ven todos los fotogramas. La pantalla puede ir a %3."
+
+msgctxt "@info"
+msgid "The video goes at %1 and the screen at %2: not all frames are seen."
+msgstr "El vídeo va a %1 y la pantalla a %2: no se ven todos los fotogramas."
+
+msgctxt "@title"
+msgid "Stutter"
+msgstr "Tirones"
+
+msgctxt "@info"
+msgid "Of the last %1 frames, %2 have not lasted what they should."
+msgstr "De los últimos %1 fotogramas, %2 no han durado lo que debían."
+
+msgctxt "@title"
+msgid "Mixed sound"
+msgstr "Sonido mezclado"
+
+msgctxt "@info"
+msgid "The video has %1 and the output %2."
+msgstr "El vídeo tiene %1 y la salida, %2."
+
+msgctxt "@title"
+msgid "Converted sound"
+msgstr "Sonido convertido"
+
+msgctxt "@info"
+msgid "From %1 kHz to %2 kHz, that is what the output takes."
+msgstr "De %1 kHz a %2 kHz, que es lo que admite la salida."
+
+msgctxt "@title"
+msgid "Sound to the pace of the screen"
+msgstr "Sonido al ritmo de la pantalla"
+
+msgctxt "@info"
+msgid "It goes %1% faster, so that every frame falls on its refresh. It cannot be heard."
+msgstr "Va un %1 % más deprisa, para que cada fotograma caiga en su refresco. No se oye."
+
+msgctxt "@info"
+msgid "%1 kHz"
+msgstr "%1 kHz"
+
+msgctxt "@info colours of the screen"
+msgid "Profile: %1"
+msgstr "Perfil: %1"
+
+msgctxt "@info colours of the screen"
+msgid "Colours: those that its maker says"
+msgstr "Colores: los que dice su fabricante"
+
+msgctxt "@info colours of the screen"
+msgid "Colours: taken for the usual ones"
+msgstr "Colores: se dan por hechos los habituales"
+
+msgctxt "@label step of the picture"
+msgid "Video"
+msgstr "Vídeo"
+
+msgctxt "@info"
+msgid "%1 bits"
+msgstr "%1 bits"
+
+msgctxt "@info"
+msgid "up to %1"
+msgstr "hasta %1"
+
+msgctxt "@label step of the picture"
+msgid "Decoding"
+msgstr "Decodificación"
+
+msgctxt "@info"
+msgid "Graphics card (%1)"
+msgstr "Tarjeta gráfica (%1)"
+
+msgctxt "@info"
+msgid "Processor"
+msgstr "Procesador"
+
+msgctxt "@info"
+msgid "No frames lost"
+msgstr "Ningún fotograma perdido"
+
+msgctxt "@label step of the picture"
+msgid "Drawing"
+msgstr "Dibujo"
+
+msgctxt "@info"
+msgid "Pixel by pixel, without scaling"
+msgstr "Píxel a píxel, sin escalar"
+
+msgctxt "@info"
+msgid "Scaled to %1 with %2"
+msgstr "Escalado a %1 con %2"
+
+msgctxt "@info"
+msgid "Tone mapping: %1"
+msgstr "Conversión de tonos: %1"
+
+msgctxt "@info"
+msgid "this scene, %1"
+msgstr "esta escena, %1"
+
+msgctxt "@info"
+msgid "%1 ms per frame, on %2"
+msgstr "%1 ms por fotograma, en %2"
+
+msgctxt "@label step of the picture"
+msgid "Output"
+msgstr "Salida"
+
+msgctxt "@info"
+msgid "the values of the video"
+msgstr "los valores del vídeo"
+
+msgctxt "@info"
+msgid "Takes it straight to the screen"
+msgstr "Lo lleva directo a la pantalla"
+
+msgctxt "@info"
+msgid "Puts it together with the rest of the desktop"
+msgstr "Lo junta con el resto del escritorio"
+
+msgctxt "@info"
+msgid "Night light at %1 K"
+msgstr "Luz nocturna a %1 K"
+
+msgctxt "@label step of the picture"
+msgid "Screen"
+msgstr "Pantalla"
+
+msgctxt "@info"
+msgid "HDR on"
+msgstr "HDR activado"
+
+msgctxt "@info"
+msgid "HDR off"
+msgstr "HDR desactivado"
+
+msgctxt "@info"
+msgid "Without HDR"
+msgstr "Sin HDR"
+
+msgctxt "@info"
+msgid "Unknown"
+msgstr "Desconocido"
+
+msgctxt "@label step of the picture"
+msgid "Pace"
+msgstr "Ritmo"
+
+msgctxt "@info"
+msgid "%1 refreshes for each frame"
+msgstr "%1 refrescos por fotograma"
+
+msgctxt "@info"
+msgid "%1 of the last %2 on time"
+msgstr "%1 de los últimos %2, a tiempo"
+
+msgctxt "@info"
+msgid "Measuring…"
+msgstr "Midiendo…"
+
+msgctxt "@label step of the picture"
+msgid "Sound"
+msgstr "Sonido"
+
+msgctxt "@info"
+msgid "Untouched, for the receiver to decode it"
+msgstr "Sin tocar, para que lo decodifique el receptor"
+
+msgctxt "@info"
+msgid "Output: %1"
+msgstr "Salida: %1"
+
+msgctxt "@title"
+msgid "%1 frame lost"
+msgid_plural "%1 frames lost"
+msgstr[0] "%1 fotograma perdido"
+msgstr[1] "%1 fotogramas perdidos"
+
+msgctxt "@info"
+msgid "%1 frame lost since it was opened"
+msgid_plural "%1 frames lost since it was opened"
+msgstr[0] "%1 fotograma perdido desde que se abrió"
+msgstr[1] "%1 fotogramas perdidos desde que se abrió"
+
+msgctxt "@info"
+msgid "This has no video to look at."
+msgstr "Esto no tiene vídeo que mirar."
+
+msgctxt "@info"
+msgid "Open a video to know how it is being seen."
+msgstr "Abre un vídeo para saber cómo se está viendo."
+
+msgctxt "@title:group"
+msgid "From the file to the screen"
+msgstr "Del archivo a la pantalla"
+
+msgctxt "@info"
+msgid "The player answers for what it gives, not for what the panel of the screen does with it: that takes a colorimeter."
+msgstr "El reproductor responde de lo que entrega, no de lo que hace con ello el panel de la pantalla: para eso hace falta un colorímetro."
+
+msgctxt "@action:button"
+msgid "Copied"
+msgstr "Copiado"
+
+msgctxt "@action:button"
+msgid "Copy all this"
+msgstr "Copiar todo esto"
+
+msgctxt "@info delay"
+msgid "%1 ms"
+msgstr "%1 ms"
+
+msgctxt "@info audio channels"
+msgid "mono"
+msgstr "mono"
+
+msgctxt "@info audio channels"
+msgid "stereo"
+msgstr "estéreo"
+
+msgctxt "@item"
+msgid "Track %1"
+msgstr "Pista %1"
+
+msgctxt "@info kind of subtitles"
+msgid "forced"
+msgstr "forzados"
+
+msgctxt "@info kind of subtitles"
+msgid "for the deaf"
+msgstr "para sordos"
+
+msgctxt "@info the track is in a file of its own"
+msgid "in another file"
+msgstr "en otro archivo"
+
+msgctxt "@info why it is not played"
+msgid "it cannot be read"
+msgstr "no se puede leer"
+
+msgctxt "@info why it is not played"
+msgid "it is not a video, or not one that is known"
+msgstr "no es un vídeo, o no uno conocido"
+
+msgctxt "@info why it is not played"
+msgid "it has neither picture nor sound"
+msgstr "no tiene ni imagen ni sonido"
+
+msgctxt "@info"
+msgid "Volume %1%"
+msgstr "Volumen %1 %"
+
+msgctxt "@info"
+msgid "Muted"
+msgstr "Silenciado"
+
+msgctxt "@info"
+msgid "Paused"
+msgstr "En pausa"
+
+msgctxt "@info"
+msgid "Playing"
+msgstr "Reproduciendo"
+
+msgctxt "@info"
+msgid "Stopped"
+msgstr "Detenido"
+
+msgctxt "@info"
+msgid "Speed %1×"
+msgstr "Velocidad %1×"
+
+msgctxt "@info"
+msgid "Nothing is repeated"
+msgstr "No se repite nada"
+
+msgctxt "@info"
+msgid "Repeat from %1"
+msgstr "Repetir desde %1"
+
+msgctxt "@info"
+msgid "Repeat up to %1"
+msgstr "Repetir hasta %1"
+
+msgctxt "@info"
+msgid "The video will be repeated"
+msgstr "El vídeo se repetirá"
+
+msgctxt "@info"
+msgid "The video will not be repeated"
+msgstr "El vídeo no se repetirá"
+
+msgctxt "@info"
+msgid "Without audio"
+msgstr "Sin audio"
+
+msgctxt "@info"
+msgid "Without subtitles"
+msgstr "Sin subtítulos"
+
+msgctxt "@info"
+msgid "Audio delay: %1"
+msgstr "Retraso del audio: %1"
+
+msgctxt "@info"
+msgid "Subtitles shown"
+msgstr "Subtítulos visibles"
+
+msgctxt "@info"
+msgid "Subtitles hidden"
+msgstr "Subtítulos ocultos"
+
+msgctxt "@info"
+msgid "Subtitle delay: %1"
+msgstr "Retraso de los subtítulos: %1"
+
+msgctxt "@info"
+msgid "Subtitles at %1%"
+msgstr "Subtítulos al %1 %"
+
+msgctxt "@info"
+msgid "Subtitles at height %1"
+msgstr "Subtítulos a la altura %1"
+
+msgctxt "@info"
+msgid "Always on top"
+msgstr "Siempre visible"
+
+msgctxt "@info"
+msgid "No longer on top"
+msgstr "Ya no está siempre visible"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Guardada como %1"
+
+msgctxt "@info"
+msgid "Continues at %1. Home, to start again"
+msgstr "Sigue en %1. Inicio, para empezar de nuevo"
+
+msgctxt "@info"
+msgid "%1 channel"
+msgid_plural "%1 channels"
+msgstr[0] "%1 canal"
+msgstr[1] "%1 canales"
+
+msgctxt "@title:window"
+msgid "Go to"
+msgstr "Ir a"
+
+msgctxt "@action:button"
+msgid "Go"
+msgstr "Ir"
+
+msgctxt "@info"
+msgid "A time, such as 1:02:03.5, or a frame, such as #1234. The video lasts %1."
+msgstr "Un tiempo, como 1:02:03,5, o un fotograma, como #1234. El vídeo dura %1."
+
+msgctxt "@title"
+msgid "Home"
+msgstr "Inicio"
+
+msgctxt "@action:button"
+msgid "Open files…"
+msgstr "Abrir archivos…"
+
+msgctxt "@action:button"
+msgid "Open an address…"
+msgstr "Abrir una dirección…"
+
+msgctxt "@info"
+msgid "Or drop a video here. What you see will stay on this page, to go on where you left it."
+msgstr "O suelta un vídeo aquí. Lo que veas quedará en esta página, para seguir por donde lo dejaste."
+
+msgctxt "@title"
+msgid "Recent"
+msgstr "Recientes"
+
+msgctxt "@action:button"
+msgid "Forget them"
+msgstr "Olvidarlos"
+
+msgctxt "@info"
+msgid "%1 left"
+msgstr "Quedan %1"
+
+msgctxt "@action:button"
+msgid "Forget it"
+msgstr "Olvidarlo"
+
+msgctxt "@action:button"
+msgid "Use it"
+msgstr "Usarla"
+
+msgctxt "@info"
+msgid "Press the key, with Ctrl, Alt or Shift if you want"
+msgstr "Pulsa la tecla, con Ctrl, Alt o Mayús si quieres"
+
+msgctxt "@info"
+msgid "Now it is for “%1”, which will be left without it."
+msgstr "Ahora es de «%1», que se quedará sin ella."
+
+msgctxt "@info:placeholder"
+msgid "Search"
+msgstr "Buscar"
+
+msgctxt "@info:tooltip"
+msgid "Click to remove it"
+msgstr "Haz clic para quitarla"
+
+msgctxt "@action:button"
+msgid "Add a key"
+msgstr "Agregar una tecla"
+
+msgctxt "@action:button"
+msgid "The usual ones"
+msgstr "Las de siempre"
+
+msgctxt "@info"
+msgid "“%1” could not be played: %2."
+msgstr "No se ha podido reproducir «%1»: %2."
+
+msgctxt "@info"
+msgid "There are no videos in “%1”."
+msgstr "No hay vídeos en «%1»."
+
+msgctxt "@info"
+msgid "Those subtitles could not be loaded: %1."
+msgstr "No se han podido cargar esos subtítulos: %1."
+
+msgctxt "@info"
+msgid "The picture could not be saved: %1."
+msgstr "No se ha podido guardar la imagen: %1."
+
+msgctxt "@info"
+msgid "Plasma does not let this window be always on top."
+msgstr "Plasma no deja que esta ventana esté siempre visible."
+
+msgctxt "@info"
+msgid "The settings could not be saved: %1."
+msgstr "No se ha podido guardar la configuración: %1."
+
+msgctxt "@title:window"
+msgid "Media Player"
+msgstr "Reproductor multimedia"
+
+msgctxt "@title:window"
+msgid "Open"
+msgstr "Abrir"
+
+msgctxt "@item:inlistbox"
+msgid "Videos"
+msgstr "Vídeos"
+
+msgctxt "@item:inlistbox"
+msgid "All files"
+msgstr "Todos los archivos"
+
+msgctxt "@title:window"
+msgid "Load subtitles"
+msgstr "Cargar subtítulos"
+
+msgctxt "@item:inlistbox"
+msgid "Subtitles"
+msgstr "Subtítulos"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Cerrar"
+
+msgctxt "@info"
+msgid "frame %1"
+msgstr "fotograma %1"
+
+msgctxt "@label"
+msgid "Brightness"
+msgstr "Brillo"
+
+msgctxt "@label"
+msgid "Contrast"
+msgstr "Contraste"
+
+msgctxt "@label"
+msgid "Saturation"
+msgstr "Saturación"
+
+msgctxt "@label"
+msgid "Gamma"
+msgstr "Gamma"
+
+msgctxt "@label"
+msgid "Hue"
+msgstr "Tono"
+
+msgctxt "@title:group"
+msgid "HDR"
+msgstr "HDR"
+
+msgctxt "@label"
+msgid "From HDR to SDR"
+msgstr "De HDR a SDR"
+
+msgctxt "@info"
+msgid "Not used now: the screen is in HDR."
+msgstr "Ahora no se usa: la pantalla está en HDR."
+
+msgctxt "@info"
+msgid "Not used now: the video is SDR."
+msgstr "Ahora no se usa: el vídeo es SDR."
+
+msgctxt "@option:check"
+msgid "Measure each scene"
+msgstr "Medir cada escena"
+
+msgctxt "@info"
+msgid "Otherwise, it goes by what the video says of itself: brighter, if it tells the truth."
+msgstr "Si no, se fía de lo que el vídeo dice de sí mismo: más brillante, si dice la verdad."
+
+msgctxt "@title:group"
+msgid "SDR"
+msgstr "SDR"
+
+msgctxt "@option:check"
+msgid "Convert the gamma"
+msgstr "Convertir la gamma"
+
+msgctxt "@info"
+msgid "Lightens the shadows as mpv does. Without it, the values of the video are not touched."
+msgstr "Aclara las sombras, como hace mpv. Sin esto, los valores del vídeo no se tocan."
+
+msgctxt "@title:group"
+msgid "Enhancements"
+msgstr "Mejoras"
+
+msgctxt "@option:check"
+msgid "Smooth the bands"
+msgstr "Suavizar las bandas"
+
+msgctxt "@info"
+msgid "In skies and shadows of videos with little quality. It also takes some detail."
+msgstr "En cielos y sombras de vídeos con poca calidad. También quita algo de detalle."
+
+msgctxt "@option:check"
+msgid "Blend frames"
+msgstr "Mezclar fotogramas"
+
+msgctxt "@info"
+msgid "Evens out the movement when the screen is not a multiple of the video."
+msgstr "Iguala el movimiento cuando la pantalla no es múltiplo del vídeo."
+
+msgctxt "@label"
+msgid "Interlaced video"
+msgstr "Vídeo entrelazado"
+
+msgctxt "@option deinterlace"
+msgid "Leave it"
+msgstr "Dejarlo"
+
+msgctxt "@option deinterlace"
+msgid "If it is"
+msgstr "Si lo es"
+
+msgctxt "@option deinterlace"
+msgid "Always"
+msgstr "Siempre"
+
+msgctxt "@title:group"
+msgid "Shape"
+msgstr "Forma"
+
+msgctxt "@label"
+msgid "Proportion"
+msgstr "Proporción"
+
+msgctxt "@option aspect ratio"
+msgid "Its own"
+msgstr "Las suyas"
+
+msgctxt "@option:check"
+msgid "Fill the screen"
+msgstr "Llenar la pantalla"
+
+msgctxt "@info"
+msgid "Cuts what does not fit."
+msgstr "Corta lo que no cabe."
+
+msgctxt "@title:group"
+msgid "Adjustments"
+msgstr "Ajustes"
+
+msgctxt "@action:button"
+msgid "Leave the video as it is"
+msgstr "Dejar el vídeo como es"
+
+msgctxt "@action:button"
+msgid "Play"
+msgstr "Reproducir"
+
+msgctxt "@action:button"
+msgid "Pause"
+msgstr "Pausar"
+
+msgctxt "@option:check"
+msgid "Go on with the next one"
+msgstr "Seguir con el siguiente"
+
+msgctxt "@info"
+msgid "Of the folder. Those that are opened together always follow one another."
+msgstr "De la carpeta. Los que se abren juntos siempre van uno detrás de otro."
+
+msgctxt "@action:button"
+msgid "Take off the list"
+msgstr "Quitar de la lista"
+
+msgctxt "@info:whatsthis"
+msgid "Position in the video"
+msgstr "Posición en el vídeo"
+
+msgctxt "@info"
+msgid "%1 s"
+msgstr "%1 s"
+
+msgctxt "@title"
+msgid "Settings"
+msgstr "Configuración"
+
+msgctxt "@info"
+msgid "There is a mistake in the settings file. Until it is mended, nothing that is changed here will be kept."
+msgstr "Hay un error en el archivo de configuración. Hasta que se corrija, no se guardará nada de lo que se cambie aquí."
+
+msgctxt "@action:button"
+msgid "Open the file"
+msgstr "Abrir el archivo"
+
+msgctxt "@title:group"
+msgid "Picture"
+msgstr "Imagen"
+
+msgctxt "@info"
+msgid "How the brightest parts get into a screen that is not HDR. On one that is, nothing is converted."
+msgstr "Cómo caben las partes más brillantes en una pantalla que no es HDR. En una que lo es, no se convierte nada."
+
+msgctxt "@option:check"
+msgid "Convert the gamma of SDR"
+msgstr "Convertir la gamma de SDR"
+
+msgctxt "@title:group"
+msgid "Languages and subtitles"
+msgstr "Idiomas y subtítulos"
+
+msgctxt "@label"
+msgid "Languages of the subtitles"
+msgstr "Idiomas de los subtítulos"
+
+msgctxt "@info"
+msgid "Codes in order, such as “es, en”. Now, that of the system."
+msgstr "Códigos por orden, como «es, en». Ahora, el del sistema."
+
+msgctxt "@label"
+msgid "Languages of the audio"
+msgstr "Idiomas del audio"
+
+msgctxt "@info"
+msgid "Codes in order, such as “es, en”. Now, that of the video."
+msgstr "Códigos por orden, como «es, en». Ahora, el del vídeo."
+
+msgctxt "@label"
+msgid "Brightness of the subtitles in HDR"
+msgstr "Brillo de los subtítulos en HDR"
+
+msgctxt "@info"
+msgid "So that they do not dazzle in a dark scene. The usual is 203 cd/m²."
+msgstr "Para que no deslumbren en una escena oscura. Lo habitual es 203 cd/m²."
+
+msgctxt "@info"
+msgid "%1 cd/m²"
+msgstr "%1 cd/m²"
+
+msgctxt "@title:group"
+msgid "Sound"
+msgstr "Sonido"
+
+msgctxt "@label"
+msgid "Output"
+msgstr "Salida"
+
+msgctxt "@title:group"
+msgid "Playback"
+msgstr "Reproducción"
+
+msgctxt "@option:check"
+msgid "Go on where a video was left"
+msgstr "Seguir un vídeo por donde se dejó"
+
+msgctxt "@option:check"
+msgid "Remember what has been seen"
+msgstr "Recordar lo que se ha visto"
+
+msgctxt "@info"
+msgid "On this computer, for the home page and to go on with it."
+msgstr "En este equipo, para la página de inicio y para seguir viéndolo."
+
+msgctxt "@option:check"
+msgid "Go on with the next video of the folder"
+msgstr "Seguir con el vídeo siguiente de la carpeta"
+
+msgctxt "@label"
+msgid "Jumps"
+msgstr "Saltos"
+
+msgctxt "@info"
+msgid "How far the arrows and the buttons go."
+msgstr "Cuánto avanzan las flechas y los botones."
+
+msgctxt "@label"
+msgid "Arrows"
+msgstr "Flechas"
+
+msgctxt "@label"
+msgid "Arrows with Shift"
+msgstr "Flechas con Mayús"
+
+msgctxt "@label"
+msgid "Arrows with Ctrl and Shift"
+msgstr "Flechas con Ctrl y Mayús"
+
+msgctxt "@label"
+msgid "Button for going back"
+msgstr "Botón de retroceder"
+
+msgctxt "@label"
+msgid "Button for going forward"
+msgstr "Botón de avanzar"
+
+msgctxt "@title:group"
+msgid "Window"
+msgstr "Ventana"
+
+msgctxt "@option:check"
+msgid "Say what is being seen"
+msgstr "Decir lo que se está viendo"
+
+msgctxt "@info"
+msgid "Such as 4K, HDR10 and the frames per second, next to the controls."
+msgstr "Como 4K, HDR10 y los fotogramas por segundo, junto a los controles."
+
+msgctxt "@option:check"
+msgid "Pictures over the seek bar"
+msgstr "Imágenes sobre la barra de progreso"
+
+msgctxt "@info"
+msgid "Of where the mouse points, if the video is on this computer."
+msgstr "De donde apunta el ratón, si el vídeo está en este equipo."
+
+msgctxt "@label"
+msgid "Hide the controls after"
+msgstr "Ocultar los controles a los"
+
+msgctxt "@label"
+msgid "Folder for the pictures of the video"
+msgstr "Carpeta para las imágenes del vídeo"
+
+msgctxt "@info"
+msgid "The one of the desktop."
+msgstr "La del escritorio."
+
+msgctxt "@action:button"
+msgid "The usual one"
+msgstr "La de siempre"
+
+msgctxt "@action:button"
+msgid "Choose…"
+msgstr "Elegir…"
+
+msgctxt "@label"
+msgid "Keys"
+msgstr "Teclas"
+
+msgctxt "@info"
+msgid "Those of Media Player Classic, and the ones that you want."
+msgstr "Las de Media Player Classic, y las que quieras."
+
+msgctxt "@title:group"
+msgid "For more"
+msgstr "Para más"
+
+msgctxt "@label"
+msgid "Settings file"
+msgstr "Archivo de configuración"
+
+msgctxt "@info"
+msgid "All of this, and any option of mpv, in %1"
+msgstr "Todo esto, y cualquier opción de mpv, en %1"
+
+msgctxt "@title:window"
+msgid "Folder for the pictures of the video"
+msgstr "Carpeta para las imágenes del vídeo"
+
+msgctxt "@action:button"
+msgid "Less"
+msgstr "Menos"
+
+msgctxt "@info:tooltip"
+msgid "Put it back"
+msgstr "Dejarlo como estaba"
+
+msgctxt "@action:button"
+msgid "Load from a file…"
+msgstr "Cargar de un archivo…"
+
+msgctxt "@info"
+msgid "Or drop it on the video. Those with a similar name in the same folder load by themselves."
+msgstr "O suéltalo sobre el vídeo. Los de nombre parecido en la misma carpeta se cargan solos."
+
+msgctxt "@title:group"
+msgid "Timing and look"
+msgstr "Sincronización y aspecto"
+
+msgctxt "@label"
+msgid "Size"
+msgstr "Tamaño"
+
+msgctxt "@info"
+msgid "%1%"
+msgstr "%1 %"
+
+msgctxt "@label"
+msgid "Height"
+msgstr "Altura"
+
+msgctxt "@title:group"
+msgid "Two at a time"
+msgstr "Dos a la vez"
+
+msgctxt "@option no second subtitles"
+msgid "Only one"
+msgstr "Solo unos"
+
+msgctxt "@action:button"
+msgid "Clear"
+msgstr "Borrar"
+
+msgctxt "@action:button"
+msgid "Back"
+msgstr "Atrás"
+
+msgctxt "@action:button window"
+msgid "Minimize"
+msgstr "Minimizar"
+
+msgctxt "@action:button window"
+msgid "Restore"
+msgstr "Restaurar"
+
+msgctxt "@action:button window"
+msgid "Maximize"
+msgstr "Maximizar"
+
+msgctxt "@action:button window"
+msgid "Close"
+msgstr "Cerrar"
+
+msgctxt "@option tone mapping"
+msgid "Spline"
+msgstr "Spline"
+
+msgctxt "@option tone mapping"
+msgid "Cut"
+msgstr "Cortar"
