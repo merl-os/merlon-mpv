@@ -17,8 +17,9 @@ decisions, with the measurements behind them.
     scripts/kinoite.sh                                   # installs it on the Kinoite image; this is what CI runs
 
 `ui.sh` takes the actions of `tools/poke` (`key ctrl+k`, `move x y`, `click`, `wheel 1`, `wait ms`, `shot file`,
-`run command`), with `UI_ARGS` for options of the program and `SANDBOX_SIZE`/`SANDBOX_SCALE` for the screen. At
-most four sessions at once, and none while measuring.
+`run command`), with `UI_ARGS` for options of the program and `SANDBOX_SIZE`/`SANDBOX_SCALE` for the screen.
+`SANDBOX_STRICT=1` makes KWin ask for the same permissions as in a real session. At most four sessions at once, and
+none while measuring.
 
 `scripts/real-screen.sh` opens windows on the real screen and turns HDR on: **only by hand and with the user's
 permission**. No test touches the display settings of the session.

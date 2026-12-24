@@ -26,7 +26,10 @@ Qt 6 and KDE Frameworks 6.
 - **Colour.** SDR films keep their values, as in MPC-HC. The profile of the screen is applied once, by KWin.
 - **Cadence.** Each frame is seen when it is due, and the player counts the ones that are not.
 - **Subtitles.** SRT, ASS with its fonts, PGS, VobSub, WebVTT… Those with a similar name are loaded by
-  themselves; others, from the menu or by dropping them. Delay, size, height, and their brightness in HDR.
+  themselves; others, from the menu or by dropping them. Delay, size, height, their brightness in HDR, and two at
+  a time.
+- **As much work as you want.** By default the graphics card does all it can to scale well; there are two lighter
+  levels, for modest ones or for the battery.
 - **Audio.** Tracks, delay, output, and Dolby and DTS untouched for a receiver.
 - **Keyboard.** The keys of MPC-HC, all of them changeable, and a palette (`Ctrl+K`) with everything that can
   be done. Frame by frame, A-B repeat, speed, jumps of three sizes, go to a time.
@@ -82,7 +85,7 @@ that you need a colorimeter.
 - 24 fps films stutter on a 60 Hz screen: it is said, but cannot be avoided without changing the mode of the screen.
 - KWin always composes the video, even in full screen; it has not been seen to hand it directly to the screen.
 - Everything has been developed on an NVIDIA card (RTX 2080 Ti). AMD and Intel are pending.
-- Disc menus, two subtitles at once and looking for subtitles on the Internet.
+- Disc menus, and looking for subtitles on the Internet.
 - Dolby and DTS to a receiver: written, but there was none to test it with.
 - It needs Wayland, and has only been tested on Plasma 6.8.
 

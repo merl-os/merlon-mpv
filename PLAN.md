@@ -32,7 +32,7 @@ No se reimplementa nada de eso.
 `windowframe`, `appearance`, los iconos Fluent, el contenedor de Podman, `sandbox.sh`, el RPM y la CI.
 
 **Un `mpv.conf` ya afinado** (el del Flatpak de este equipo), que es el punto de partida de los valores de
-serie: `profile=high-quality`, `gpu-next`, `nvdec`, `tone-mapping=spline` y passthrough de Dolby y DTS.
+serie: `profile=high-quality` (hoy, la calidad «Máxima»), `gpu-next`, `nvdec`, `tone-mapping=spline` y passthrough de Dolby y DTS.
 
 ### Comprobado en este equipo
 
@@ -239,7 +239,8 @@ Lo de la pantalla real se repite con `scripts/real-screen.sh`: dura un minuto, e
 - [x] Ajustes (los de imagen, en el apartado 3) y traducción.
 - [x] RPM, probado sin instalarlo en el equipo, y en la imagen de Kinoite.
 - [ ] CI: escrita como la de los hermanos, pero sin estrenar. El repositorio aún no está en GitHub.
-- [ ] Usarlo a diario: soltar archivos encima, el receptor con Dolby y DTS y «siempre visible» están sin probar a mano.
+- [x] Soltar archivos desde Dolphin, «siempre visible» y cambiar teclas: probados en la sesión aislada.
+- [ ] Usarlo a diario. El receptor con Dolby y DTS está sin probar.
 
 Hecha cuando sustituya a mpv y a Haruna en el uso diario.
 
@@ -253,8 +254,10 @@ Hecha cuando sustituya a mpv y a Haruna en el uso diario.
 Hecha cuando cada veredicto tenga una prueba que lo provoque.
 
 ### Fase 3. Comodidades
-- [x] Miniaturas en la barra, carátulas en Inicio y lista.
-- [ ] Menús de disco, dos subtítulos, búsqueda en Internet.
+- [x] Miniaturas en la barra, carátulas en Inicio y lista. Dos subtítulos a la vez.
+- [x] Calidad del dibujo: máxima, equilibrada y ligera. Con la RTX 2080 Ti, 1,9, 0,9 y 0,2 ms por fotograma 4K HDR en
+      una ventana de 1800 × 1013.
+- [ ] Menús de disco, búsqueda de subtítulos en Internet.
 - [ ] Enlace con la página de pantalla de PlasmaCenter para el HDR y el perfil de color.
 
 ## 7. Cómo se prueba
