@@ -45,6 +45,8 @@ public:
     Q_INVOKABLE static void copy(const QString &text);
 
     void setFilmSize(const QSize &pixels);
+    /** It lets go of the engine. By itself when it is closed, but the program may end without that. */
+    void end();
     /** As it was the last time. */
     void restore();
 

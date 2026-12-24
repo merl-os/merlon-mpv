@@ -89,6 +89,16 @@ void Window::setUp(Engine *engine, QQuickView *over)
     showOrHide();
 }
 
+void Window::end()
+{
+    if (m_engine) {
+        save();
+        m_over->hide();
+        m_engine = nullptr;
+        Q_EMIT closing();
+    }
+}
+
 void Window::setAlways(bool shown)
 {
     m_always = shown;
@@ -277,12 +287,7 @@ bool Window::event(QEvent *event)
         }
         break;
     case QEvent::Close:
-        if (m_over) {
-            save();
-            m_over->hide();
-            m_engine = nullptr;
-            Q_EMIT closing();
-        }
+        end();
         break;
     case QEvent::DevicePixelRatioChange:
         tellSize();

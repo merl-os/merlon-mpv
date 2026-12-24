@@ -249,5 +249,7 @@ int main(int argc, char *argv[])
             window.setTitle(film.value(u"loaded"_s).toBool() && !title.isEmpty() ? u"%1 — %2"_s.arg(title, name) : name);
         }
     });
-    return application.exec();
+    const int result = application.exec();
+    window.end();
+    return result;
 }
