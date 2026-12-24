@@ -6,6 +6,7 @@ use crate::{
     director::{Director, Film, kebab},
     playlist::{Playlist, is_subtitle, title},
     request::Request,
+    settings::Settings,
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -57,14 +58,24 @@ impl Director {
                 self.ask(NOTHING, &["seek", &format!("{to:.6}"), how]);
             }
             Request::Set { name, value } => self.set(&name, &value),
-            Request::Choose { name, value } => {
-                let before = self.settings.settings.clone();
-                if let Err(error) = self.settings.set(&kebab(&name), &value) {
-                    self.event("error", json!({ "kind": "settings", "text": error }));
+            Request::Choose { name, value } => self.choose(&kebab(&name), &value),
+            Request::Bind { action, keys } => {
+                let mut changed = self.settings.settings.keys.clone();
+                Keys::bind(&mut changed, &action, keys);
+                self.choose("keys", &json!(changed));
+            }
+            Request::EditSettings => match self.settings.file() {
+                Ok(path) => {
+                    let path = path.to_owned();
+                    self.event("edit", json!({ "path": path }));
                 }
-                self.keys = Keys::new(&self.settings.settings.keys);
-                self.apply_settings(&before);
-                self.tell_settings();
+                Err(error) => self.event("error", json!({ "kind": "settings", "text": error.to_string() })),
+            },
+            Request::ReloadSettings => {
+                let before = self.settings.settings.clone();
+                if self.settings.reload() {
+                    self.changed_settings(&before);
+                }
             }
             Request::Cover { part } => {
                 self.covered = part.clamp(0.0, 0.9);
@@ -89,6 +100,20 @@ impl Director {
             }
             Request::Measure { seconds, to } => self.start_measuring(seconds, to),
         }
+    }
+
+    fn choose(&mut self, name: &str, value: &Value) {
+        let before = self.settings.settings.clone();
+        if let Err(error) = self.settings.set(name, value) {
+            self.event("error", json!({ "kind": "settings", "text": error }));
+        }
+        self.changed_settings(&before);
+    }
+
+    fn changed_settings(&mut self, before: &Settings) {
+        self.keys = Keys::new(&self.settings.settings.keys);
+        self.apply_settings(before);
+        self.tell_settings();
     }
 
     fn ask(&self, id: u64, arguments: &[&str]) {

@@ -4,18 +4,13 @@ import QtQuick
 import QtQuick.Templates as T
 
 /** What there is without a film: the last ones, and how to open another. */
-Flickable {
+Page {
     id: page
 
-    contentHeight: column.height + 40
-    boundsBehavior: Flickable.StopAtBounds
-    clip: true
+    maximumWidth: 1040
 
     Column {
-        id: column
-        x: Math.max(24, Math.round((page.width - width) / 2))
-        width: Math.min(1040, page.width - 48)
-        topPadding: 12
+        width: parent.width
         spacing: 24
 
         Label {

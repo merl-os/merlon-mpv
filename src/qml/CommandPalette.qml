@@ -86,20 +86,9 @@ T.Popup {
                         spacing: 6
                         Repeater {
                             model: film.shortcuts[row.modelData.id].filter(key => !key.startsWith("Media") && !key.startsWith("Volume") && !key.startsWith("Toggle"))
-                            Rectangle {
+                            KeyCap {
                                 required property string modelData
-                                width: key.implicitWidth + 14
-                                height: 22
-                                radius: 4
-                                color: Look.hover
-                                border.width: 1
-                                border.color: Look.line
-                                Label {
-                                    id: key
-                                    anchors.centerIn: parent
-                                    small: true
-                                    text: host.keyName(parent.modelData)
-                                }
+                                key: modelData
                             }
                         }
                     }

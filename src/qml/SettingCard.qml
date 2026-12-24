@@ -101,6 +101,7 @@ Rectangle {
         Column {
             id: inside
             width: parent.width
+            bottomPadding: 8
         }
     }
 }

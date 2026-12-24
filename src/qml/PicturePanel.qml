@@ -18,20 +18,7 @@ Column {
         PanelRow {
             text: i18nc("@label", "From HDR to SDR")
             note: panel.toSdr ? "" : panel.hdr ? i18nc("@info", "Not used now: the screen is in HDR.") : i18nc("@info", "Not used now: the video is SDR.")
-            ComboBox {
-                model: [
-                    { value: "spline", text: i18nc("@option tone mapping", "Spline") },
-                    { value: "bt.2390", text: "BT.2390" },
-                    { value: "bt.2446a", text: "BT.2446a" },
-                    { value: "st2094-40", text: "ST 2094-40" },
-                    { value: "hable", text: "Hable" },
-                    { value: "mobius", text: "Mobius" },
-                    { value: "reinhard", text: "Reinhard" },
-                    { value: "clip", text: i18nc("@option tone mapping", "Cut") },
-                ]
-                chosen: film.settings.toneMapping ?? "spline"
-                onPicked: value => film.choose("toneMapping", value)
-            }
+            ToneMappingBox {}
         }
         PanelRow {
             text: i18nc("@option:check", "Measure each scene")

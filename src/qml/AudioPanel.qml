@@ -39,17 +39,7 @@ Column {
     }
     PanelSection {
         title: i18nc("@title:group", "Output")
-        ComboBox {
-            width: parent.width
-            // PipeWire is what there is; the rest are the same devices by other roads.
-            readonly property var devices: film.audioDeviceList.filter(device => device.name === "auto" || device.name.startsWith("pipewire/"))
-            model: devices.map(device => ({
-                value: device.name,
-                text: device.name === "auto" ? i18nc("@option audio output", "That of the system") : device.description,
-            }))
-            chosen: film.audioDevice
-            onPicked: value => film.set("audio-device", value)
-        }
+        AudioOutputBox { width: parent.width }
         PanelRow {
             text: i18nc("@option:check", "Dolby and DTS untouched")
             note: i18nc("@info", "For a receiver to decode them. The sound cannot follow the pace of the screen then, and some frames may be repeated.")

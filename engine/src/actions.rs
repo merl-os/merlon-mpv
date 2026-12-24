@@ -124,6 +124,17 @@ impl Keys {
         self.0.get(key).copied()
     }
 
+    /// `changed` with other keys for an action, `None` for the usual ones. Nobody else keeps them.
+    pub fn bind(changed: &mut BTreeMap<String, Vec<String>>, id: &str, keys: Option<Vec<String>>) {
+        for others in changed.values_mut() {
+            others.retain(|key| !keys.iter().flatten().any(|taken| taken == key));
+        }
+        match keys {
+            Some(keys) => changed.insert(id.to_owned(), keys),
+            None => changed.remove(id),
+        };
+    }
+
     /// Of an action, those that it still has, in the usual order.
     pub fn of(&self, id: &str, changed: &BTreeMap<String, Vec<String>>) -> Vec<String> {
         let all = match changed.get(id) {
@@ -154,6 +165,17 @@ mod tests {
         assert_eq!(keys.action("Ctrl+M"), None);
         assert!(!keys.of("play-pause", &changed).contains(&"Space".to_owned()));
         assert_eq!(keys.of("mute", &changed), ["Space"]);
+    }
+
+    #[test]
+    fn a_key_goes_from_one_to_another() {
+        let mut changed = BTreeMap::new();
+        Keys::bind(&mut changed, "mute", Some(vec!["M".to_owned()]));
+        Keys::bind(&mut changed, "go-to", Some(vec!["M".to_owned(), "G".to_owned()]));
+        assert_eq!(Keys::new(&changed).action("M"), Some("go-to"));
+        assert!(changed["mute"].is_empty());
+        Keys::bind(&mut changed, "mute", None);
+        assert_eq!(Keys::new(&changed).action("Ctrl+M"), Some("mute"));
     }
 
     #[test]

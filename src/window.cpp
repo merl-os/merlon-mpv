@@ -160,6 +160,28 @@ void Window::fit(double scale)
     resize((fits ? wanted : wanted.scaled(available, Qt::KeepAspectRatio)).toSize());
 }
 
+QString Window::keyOf(int key, int modifiers)
+{
+    switch (key) {
+    case Qt::Key_Control:
+    case Qt::Key_Shift:
+    case Qt::Key_Alt:
+    case Qt::Key_AltGr:
+    case Qt::Key_Meta:
+    case Qt::Key_unknown:
+    case 0:
+        return {};
+    case Qt::Key_Enter:
+        key = Qt::Key_Return;
+        break;
+    }
+    // Of the numeric pad only those that are not anywhere else in the same way.
+    const bool pad = key == Qt::Key_Plus || key == Qt::Key_Minus;
+    const auto counted = Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | (pad ? Qt::KeypadModifier : Qt::NoModifier);
+    const auto held = Qt::KeyboardModifiers::fromInt(modifiers) & counted;
+    return QKeySequence(QKeyCombination(held, Qt::Key(key))).toString(QKeySequence::PortableText);
+}
+
 QString Window::keyName(const QString &key)
 {
     return QKeySequence(key, QKeySequence::PortableText).toString(QKeySequence::NativeText);
@@ -181,6 +203,11 @@ QString Window::languageName(const QString &code)
 QString Window::path(const QUrl &url)
 {
     return url.isLocalFile() ? url.toLocalFile() : url.toString(QUrl::FullyEncoded);
+}
+
+QUrl Window::url(const QString &path)
+{
+    return QUrl::fromLocalFile(path);
 }
 
 QUrl Window::folder(const QString &path)
@@ -315,25 +342,10 @@ void Window::keyPressEvent(QKeyEvent *event)
             return;
         }
     }
-    switch (event->key()) {
-    case Qt::Key_Control:
-    case Qt::Key_Shift:
-    case Qt::Key_Alt:
-    case Qt::Key_AltGr:
-    case Qt::Key_Meta:
-        return;
-    default:
-        break;
-    }
-    if (!m_engine) {
+    const QString name = keyOf(event->key(), event->modifiers().toInt());
+    if (!m_engine || name.isEmpty()) {
         return;
     }
-    // Of the numeric pad only those that are not anywhere else in the same way.
-    const bool pad = event->key() == Qt::Key_Plus || event->key() == Qt::Key_Minus;
-    const Qt::KeyboardModifiers modifiers =
-        event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | (pad ? Qt::KeypadModifier : Qt::NoModifier));
-    const int key = event->key() == Qt::Key_Enter ? int(Qt::Key_Return) : event->key();
-    const QString name = QKeySequence(QKeyCombination(modifiers, Qt::Key(key))).toString(QKeySequence::PortableText);
     ask(m_engine, {{u"do"_s, u"key"_s}, {u"key"_s, name}, {u"again"_s, event->isAutoRepeat()}});
     event->accept();
 }

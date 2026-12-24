@@ -33,9 +33,14 @@ public:
     Q_INVOKABLE void toggleMaximized();
     /** The window as big as the film by `scale`, or what fits in the screen. */
     Q_INVOKABLE void fit(double scale);
+    /** As the settings call it, or nothing if it is only a Ctrl. */
+    Q_INVOKABLE static QString keyOf(int key, int modifiers);
+    /** As people do. */
     Q_INVOKABLE static QString keyName(const QString &key);
     Q_INVOKABLE static QString languageName(const QString &code);
     Q_INVOKABLE static QString path(const QUrl &url);
+    Q_INVOKABLE static QUrl url(const QString &path);
+    /** Of a file. */
     Q_INVOKABLE static QUrl folder(const QString &path);
 
     void setFilmSize(const QSize &pixels);

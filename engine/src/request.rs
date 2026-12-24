@@ -40,6 +40,15 @@ pub enum Request {
         name: String,
         value: Value,
     },
+    /// Other keys for an action, in place of the usual ones, or these again if there are none.
+    Bind {
+        action: String,
+        keys: Option<Vec<String>>,
+    },
+    /// The file of the settings is going to be opened with something else.
+    EditSettings,
+    /// In case somebody has written in it.
+    ReloadSettings,
     /// How much of the window, from the bottom, is covered by the controls: the subtitles go up. From 0 to 1.
     Cover {
         part: f64,

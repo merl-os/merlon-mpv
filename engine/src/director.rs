@@ -275,7 +275,7 @@ impl Director {
 
     pub fn run(mut self, messages: &mpsc::Receiver<Message>) {
         self.tell_settings();
-        self.tell(&json!({ "recent": self.history.recent(), "mistake": self.settings.mistake }));
+        self.tell(&json!({ "recent": self.history.recent() }));
         let actions = ACTIONS.iter().map(
             |action| json!({ "id": action.id, "group": action.group, "always": action.always, "window": action.of_window }),
         );
@@ -582,6 +582,7 @@ impl Director {
             "settings": settings.collect::<Map<_, _>>(),
             "shortcuts": keys.collect::<Map<_, _>>(),
             "settingsFile": self.settings.path(),
+            "mistake": self.settings.mistake,
         }));
     }
 }

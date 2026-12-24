@@ -69,7 +69,21 @@ Item {
     readonly property real covered: showControls && height > 0 ? 112 / height : 0
     onCoveredChanged: film.ask({ do: "cover", part: covered })
 
+    // The settings cover the film: it waits for whoever is reading them.
+    property bool waiting: false
+    onSettingsOpenChanged: {
+        if (settingsOpen && film.loaded && !film.pause) {
+            waiting = true;
+            film.set("pause", true);
+        } else if (!settingsOpen && waiting) {
+            waiting = false;
+            film.set("pause", false);
+        }
+    }
+
     focus: true
+    // And its keys do nothing there.
+    Keys.onPressed: event => event.accepted = settingsOpen && event.key !== Qt.Key_Escape && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
 
     Connections {
         target: film
@@ -82,6 +96,7 @@ Item {
                     osd.show(event.id, event.value);
                 }
                 break;
+            case "edit": Qt.openUrlExternally(host.url(event.path)); break;
             case "error": notice.show(main.explain(event)); break;
             }
         }
@@ -100,6 +115,11 @@ Item {
     }
     Connections {
         target: host
+        function onActiveChanged() {
+            if (host.active) {
+                film.ask({ do: "reload-settings" });
+            }
+        }
         function onTouched() {
             main.wake();
         }

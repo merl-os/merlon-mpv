@@ -3,7 +3,7 @@
 //! changed in it, and its comments stay.
 
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, io, path::PathBuf};
+use std::{collections::BTreeMap, fs, io, path::PathBuf, time::SystemTime};
 use toml_edit::{DocumentMut, Item};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -25,6 +25,8 @@ pub struct Settings {
     pub subtitle_brightness: f64,
     /// Dolby and DTS as they are, for a receiver to decode them.
     pub passthrough: bool,
+    /// As mpv calls it.
+    pub audio_device: String,
 
     /// In seconds.
     pub step_small: f64,
@@ -60,6 +62,7 @@ impl Default for Settings {
             audio_languages: Vec::new(),
             subtitle_brightness: 203.0,
             passthrough: false,
+            audio_device: "auto".into(),
             step_small: 1.0,
             step: 5.0,
             step_large: 20.0,
@@ -91,6 +94,7 @@ impl Settings {
             ("alang", self.audio_languages.join(",")),
             ("sub-hdr-peak", brightness.clone()),
             ("image-subs-hdr-peak", brightness),
+            ("audio-device", self.audio_device.clone()),
             ("audio-spdif", if self.passthrough { "ac3,eac3,truehd,dts-hd" } else { "" }.into()),
         ];
         let theirs = self.mpv.iter().map(|(name, value)| (name.clone(), value.clone()));
@@ -104,10 +108,26 @@ pub struct Store {
     document: Option<DocumentMut>,
     pub settings: Settings,
     pub mistake: Option<String>,
+    /// When the file was written, for knowing if somebody else does it.
+    modified: Option<SystemTime>,
+}
+
+/// What a file has to begin with, for whoever opens it.
+fn template() -> String {
+    let mut text = include_str!("settings.toml").to_owned();
+    for action in crate::actions::ACTIONS {
+        text += &format!("# {} = {:?}\n", action.id, action.keys);
+    }
+    text
+}
+
+fn modified(path: &std::path::Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|file| file.modified()).ok()
 }
 
 impl Store {
     pub fn load(path: PathBuf) -> Self {
+        let modified = modified(&path);
         let text = fs::read_to_string(&path).unwrap_or_default();
         let read = || -> Result<(DocumentMut, Settings), String> {
             let document: DocumentMut = text.parse().map_err(|error: toml_edit::TomlError| error.to_string())?;
@@ -115,12 +135,34 @@ impl Store {
             Ok((document, settings))
         };
         match read() {
-            Ok((document, settings)) => Self { path, document: Some(document), settings, mistake: None },
+            Ok((document, settings)) => Self { path, document: Some(document), settings, mistake: None, modified },
             Err(mistake) => {
                 eprintln!("mediaplayer: {}: {mistake}", path.display());
-                Self { path, document: None, settings: Settings::default(), mistake: Some(mistake) }
+                Self { path, document: None, settings: Settings::default(), mistake: Some(mistake), modified }
             }
         }
+    }
+
+    /// If somebody else has written it. With mistakes, what there was goes on.
+    pub fn reload(&mut self) -> bool {
+        if modified(&self.path) == self.modified {
+            return false;
+        }
+        let before = std::mem::take(&mut self.settings);
+        *self = Self::load(std::mem::take(&mut self.path));
+        if self.mistake.is_some() {
+            self.settings = before;
+        }
+        true
+    }
+
+    /// The file, to write in it by hand.
+    pub fn file(&mut self) -> io::Result<&std::path::Path> {
+        if !self.path.exists() {
+            write(&self.path, template().as_bytes())?;
+            *self = Self::load(std::mem::take(&mut self.path));
+        }
+        Ok(&self.path)
     }
 
     /// `name` as in the file.
@@ -135,7 +177,9 @@ impl Store {
         };
         let written = toml_edit::ser::to_document(&self.settings).map_err(|error| error.to_string())?;
         document[name] = written.get(name).cloned().unwrap_or(Item::None);
-        write(&self.path, document.to_string().as_bytes()).map_err(|error| error.to_string())
+        write(&self.path, document.to_string().as_bytes()).map_err(|error| error.to_string())?;
+        self.modified = modified(&self.path);
+        Ok(())
     }
 
     pub fn path(&self) -> &std::path::Path {
@@ -180,6 +224,48 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains("# mine") && text.contains("# just in case") && text.contains("sub-font"), "{text}");
         assert_eq!(Store::load(path).settings.tone_mapping, "bt.2390");
+    }
+
+    #[test]
+    fn the_file_to_begin_with_says_the_truth() {
+        let text = template();
+        assert_eq!(toml_edit::de::from_str::<Settings>(&text).unwrap(), Settings::default());
+        let option = |line: &str| line.split_once(" = ").is_some_and(|(name, _)| !name.contains(' '));
+        let all: String = text
+            .lines()
+            .map(|line| line.strip_prefix("# ").filter(|line| option(line)).unwrap_or(line).to_owned() + "\n")
+            .collect();
+        let read: Settings = toml_edit::de::from_str(&all).unwrap();
+        let mut usual = Settings { pictures: read.pictures.clone(), mpv: read.mpv.clone(), ..Settings::default() };
+        usual.keys = crate::actions::ACTIONS
+            .iter()
+            .map(|action| (action.id.to_owned(), action.keys.iter().map(|key| (*key).to_owned()).collect()))
+            .collect();
+        assert_eq!(read, usual);
+        let known = serde_json::to_value(usual).unwrap();
+        for name in known.as_object().unwrap().keys() {
+            assert!(all.contains(&format!("\n{name} = ")) || all.contains(&format!("\n[{name}]")), "{name}");
+        }
+    }
+
+    #[test]
+    fn what_somebody_else_writes_is_read() {
+        let path = file("reload", "");
+        let mut store = Store::load(path.clone());
+        assert!(!store.reload());
+        store.set("deband", &json!(true)).unwrap();
+        assert!(!store.reload());
+        let write_later = |text: &str, seconds| {
+            fs::write(&path, text).unwrap();
+            let later = SystemTime::now() + std::time::Duration::from_secs(seconds);
+            fs::File::options().write(true).open(&path).unwrap().set_modified(later).unwrap();
+        };
+        write_later("step = 7.0\n", 10);
+        assert!(store.reload() && store.settings.step == 7.0 && !store.settings.deband);
+        write_later("step = \n", 20);
+        assert!(store.reload() && store.settings.step == 7.0 && store.mistake.is_some());
+        write_later("step = 8.0\n", 30);
+        assert!(store.reload() && store.settings.step == 8.0 && store.mistake.is_none());
     }
 
     #[test]
