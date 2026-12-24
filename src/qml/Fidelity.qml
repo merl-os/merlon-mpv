@@ -69,7 +69,8 @@ QtObject {
         case "lost":
             return say(i18ncp("@title", "%1 frame lost", "%1 frames lost", f.count),
                 f.processor ? i18nc("@info in the last seconds", "In the last few seconds. The processor does not have time to decode them.")
-                            : i18nc("@info in the last seconds", "In the last few seconds. The computer does not have time to draw them."));
+                            : i18nc("@info in the last seconds", "In the last few seconds. The computer does not have time to draw them."),
+                f.processor || f.light ? {} : mend(i18nc("@action:button", "Draw with less work"), () => film.choose("quality", film.settings.quality === "best" ? "balanced" : "light")));
 
         // Of the drawing.
         case "hdr-to-sdr":
@@ -92,6 +93,9 @@ QtObject {
         case "adjusted":
             return say(i18nc("@title", "Adjusted picture"), i18nc("@info", "You have changed the brightness, the contrast or the colour."),
                 mend(i18nc("@action:button", "Leave as it is"), () => ["brightness", "contrast", "saturation", "gamma", "hue"].forEach(name => film.set(name, 0))));
+        case "light":
+            return say(i18nc("@title", "Light quality"), i18nc("@info", "You have chosen it to spare the graphics card. Edges and fine detail are softer."),
+                mend(i18nc("@action:button", "Best quality"), () => film.choose("quality", "best")));
         case "debanded":
             return say(i18nc("@title", "Smoothed bands"), i18nc("@info", "It improves the skies of a video with little quality, but it takes fine detail."),
                 mend(i18nc("@action:button", "Turn off"), () => film.choose("deband", false)));

@@ -439,6 +439,10 @@ msgctxt "@info in the last seconds"
 msgid "In the last few seconds. The computer does not have time to draw them."
 msgstr "En los últimos segundos. Al equipo no le da tiempo a dibujarlos."
 
+msgctxt "@action:button"
+msgid "Draw with less work"
+msgstr "Dibujar con menos trabajo"
+
 msgctxt "@title"
 msgid "HDR converted to SDR"
 msgstr "HDR convertido a SDR"
@@ -502,6 +506,18 @@ msgstr "Has cambiado el brillo, el contraste o el color."
 msgctxt "@action:button"
 msgid "Leave as it is"
 msgstr "Dejarla como es"
+
+msgctxt "@title"
+msgid "Light quality"
+msgstr "Calidad ligera"
+
+msgctxt "@info"
+msgid "You have chosen it to spare the graphics card. Edges and fine detail are softer."
+msgstr "La has elegido para descargar la tarjeta gráfica. Los bordes y el detalle fino se ven más suaves."
+
+msgctxt "@action:button"
+msgid "Best quality"
+msgstr "Calidad máxima"
 
 msgctxt "@title"
 msgid "Smoothed bands"
@@ -1165,6 +1181,10 @@ msgctxt "@label"
 msgid "Hue"
 msgstr "Tono"
 
+msgctxt "@label"
+msgid "Quality"
+msgstr "Calidad"
+
 msgctxt "@title:group"
 msgid "HDR"
 msgstr "HDR"
@@ -1285,6 +1305,18 @@ msgctxt "@action:button"
 msgid "Take off the list"
 msgstr "Quitar de la lista"
 
+msgctxt "@option quality"
+msgid "Best"
+msgstr "Máxima"
+
+msgctxt "@option quality"
+msgid "Balanced"
+msgstr "Equilibrada"
+
+msgctxt "@option quality"
+msgid "Light"
+msgstr "Ligera"
+
 msgctxt "@info:whatsthis"
 msgid "Position in the video"
 msgstr "Posición en el vídeo"
@@ -1308,6 +1340,10 @@ msgstr "Abrir el archivo"
 msgctxt "@title:group"
 msgid "Picture"
 msgstr "Imagen"
+
+msgctxt "@info"
+msgid "How much work the graphics card does when scaling. Light is for modest ones, or for the battery."
+msgstr "Cuánto trabaja la tarjeta gráfica al escalar. La ligera es para las modestas, o para la batería."
 
 msgctxt "@info"
 msgid "How the brightest parts get into a screen that is not HDR. On one that is, nothing is converted."

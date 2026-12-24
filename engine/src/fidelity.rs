@@ -71,6 +71,8 @@ pub struct Facts {
     pub deinterlaced: bool,
     pub gamma_converted: bool,
     pub adjusted: bool,
+    /// With less work than it takes to do it well.
+    pub light: bool,
     pub debanded: bool,
     pub blended: bool,
     pub shaders: usize,
@@ -180,7 +182,11 @@ impl Facts {
             add("processor", Note, none());
         }
         if self.lost > 0 {
-            add("lost", Degraded, json!({ "count": self.lost, "processor": self.decoder.is_none() }));
+            add(
+                "lost",
+                Degraded,
+                json!({ "count": self.lost, "processor": self.decoder.is_none(), "light": self.light }),
+            );
         }
 
         // Drawing.
@@ -200,6 +206,7 @@ impl Facts {
         }
         for (id, yes) in [
             ("adjusted", self.adjusted),
+            ("light", self.light),
             ("debanded", self.debanded),
             ("blended", self.blended),
             ("shaders", self.shaders > 0),
@@ -444,6 +451,7 @@ mod tests {
         for (facts, id) in [
             (Facts { gamma_converted: true, ..plain() }, "gamma-converted"),
             (Facts { adjusted: true, ..perfect() }, "adjusted"),
+            (Facts { light: true, ..perfect() }, "light"),
             (Facts { debanded: true, ..perfect() }, "debanded"),
             (Facts { blended: true, ..perfect() }, "blended"),
             (Facts { shaders: 2, ..perfect() }, "shaders"),

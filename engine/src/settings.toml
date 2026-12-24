@@ -1,6 +1,10 @@
 # Settings of the media player. What is changed in its window is written here, and what is changed here
 # is read when going back to the window. A line that starts with # does not count: it says what is usual.
 
+# How much work the graphics card does when scaling: "best", "balanced" or "light", for modest ones or for the
+# battery.
+# quality = "best"
+
 # How SDR is shown: "keep" leaves the values of the video as they are, "convert" goes from the curve of
 # the video to gamma 2.2, as mpv does.
 # sdr-gamma = "keep"

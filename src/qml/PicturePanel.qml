@@ -14,6 +14,12 @@ Column {
     ]
 
     PanelSection {
+        PanelRow {
+            text: i18nc("@label", "Quality")
+            QualityBox {}
+        }
+    }
+    PanelSection {
         title: i18nc("@title:group", "HDR")
         PanelRow {
             text: i18nc("@label", "From HDR to SDR")

@@ -102,6 +102,11 @@ Page {
 
         Group { text: i18nc("@title:group", "Picture") }
         SettingRow {
+            title: i18nc("@label", "Quality")
+            description: i18nc("@info", "How much work the graphics card does when scaling. Light is for modest ones, or for the battery.")
+            QualityBox {}
+        }
+        SettingRow {
             title: i18nc("@label", "From HDR to SDR")
             description: i18nc("@info", "How the brightest parts get into a screen that is not HDR. On one that is, nothing is converted.")
             ToneMappingBox {}

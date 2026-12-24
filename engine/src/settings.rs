@@ -9,6 +9,8 @@ use toml_edit::{DocumentMut, Item};
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Settings {
+    /// `best`, `balanced` or `light`.
+    pub quality: String,
     /// `keep`, or `convert` from the curve of the film to gamma 2.2.
     pub sdr_gamma: String,
     pub tone_mapping: String,
@@ -55,6 +57,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            quality: "best".into(),
             sdr_gamma: "keep".into(),
             tone_mapping: "spline".into(),
             measure_peak: true,
@@ -88,7 +91,21 @@ impl Settings {
     pub fn mpv_options(&self) -> Vec<(String, String)> {
         let yes = |yes| if yes { "yes" } else { "no" }.to_owned();
         let brightness = (self.subtitle_brightness.round() as i64).to_string();
+        // Where mpv has a profile for it, what the profile says.
+        let (scale, antiring, percentile, recovery, reduce, exact) = match self.quality.as_str() {
+            "light" => ("bilinear", "0", "0", "0", "bilinear", false),
+            "balanced" => ("lanczos", "0", "0", "0", "hermite", true),
+            _ => ("ewa_lanczossharp", "0.6", "99.995", "0.3", "hermite", true),
+        };
         let ours = [
+            ("scale", scale.into()),
+            ("scale-antiring", antiring.into()),
+            ("hdr-peak-percentile", percentile.into()),
+            ("hdr-contrast-recovery", recovery.into()),
+            ("dscale", reduce.into()),
+            ("correct-downscaling", yes(exact)),
+            ("linear-downscaling", yes(exact)),
+            ("sigmoid-upscaling", yes(exact)),
             ("tone-mapping", self.tone_mapping.clone()),
             ("hdr-compute-peak", yes(self.measure_peak)),
             ("deband", yes(self.deband)),
