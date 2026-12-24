@@ -149,7 +149,7 @@ QStringList MprisRoot::schemes() const
 
 QStringList MprisRoot::types() const
 {
-    return {u"video/x-matroska"_s, u"video/mp4"_s, u"video/webm"_s, u"video/mp2t"_s, u"video/quicktime"_s, u"video/x-msvideo"_s};
+    return QStringLiteral(MIME_TYPES).split(' '_L1);
 }
 
 void MprisRoot::Raise()

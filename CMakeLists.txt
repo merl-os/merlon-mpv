@@ -33,8 +33,18 @@ add_dependencies(engine engine_build)
 target_include_directories(engine INTERFACE engine/include)
 target_link_libraries(engine INTERFACE ${ENGINE} PkgConfig::Libraries)
 
+# What it opens, for the desktop file and for MPRIS. Some have two names: the old one is still in use.
+set(MIME_TYPES
+    application/mxf application/vnd.ms-asf application/vnd.rn-realmedia application/x-matroska video/3gpp video/3gpp2
+    video/matroska video/matroska-3d video/mp2t video/mp4 video/mpeg video/ogg video/quicktime video/vnd.avi video/webm
+    video/x-flv video/x-m4v video/x-matroska video/x-matroska-3d video/x-ms-asf video/x-ms-wmv video/x-msvideo
+    video/x-ogm+ogg)
+
 add_subdirectory(src)
 ki18n_install(po)
+# KWin only lets a program keep its window on top if its file says so with its whole path.
+configure_file(data/mediaplayer.desktop.in mediaplayer.desktop @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/mediaplayer.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES data/mediaplayer.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

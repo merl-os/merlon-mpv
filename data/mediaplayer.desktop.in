@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+Name[es]=Reproductor multimedia
+GenericName=Video Player
+GenericName[es]=Reproductor de vídeo
+Comment=Play videos and know that they are seen as they are
+Comment[es]=Reproduce vídeos y comprueba que se ven tal como son
+Exec=@KDE_INSTALL_FULL_BINDIR@/mediaplayer %U
+Icon=mediaplayer
+MimeType=@MIME_TYPES@;
+Categories=Qt;KDE;AudioVideo;Video;Player;
+Keywords=video;film;movie;player;mpv;hdr;subtitles;
+Keywords[es]=vídeo;película;reproductor;mpv;hdr;subtítulos;
+StartupNotify=true
+SingleMainWindow=true
+X-KDE-Protocols=http,https,rtsp,rtmp
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management

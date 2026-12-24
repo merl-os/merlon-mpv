@@ -22,13 +22,22 @@ qt_add_qml_module(mediaplayer
     QML_FILES ${pages}
     RESOURCES ${icons} ${PROJECT_SOURCE_DIR}/data/mediaplayer.svg
 )
-target_compile_definitions(mediaplayer PRIVATE VERSION="${PROJECT_VERSION}")
+# With spaces: the definitions are a list themselves.
+list(JOIN MIME_TYPES " " types)
+target_compile_definitions(mediaplayer PRIVATE VERSION="${PROJECT_VERSION}" MIME_TYPES="${types}")
 target_link_libraries(mediaplayer PRIVATE
     engine
     Qt6::DBus Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Widgets
     KF6::CoreAddons KF6::Crash KF6::DBusAddons KF6::I18n KF6::I18nQml KF6::IconThemes KF6::WindowSystem
 )
 # The libraries that dev.sh leaves next to the program go before those of the system, also for each other.
-set_target_properties(mediaplayer PROPERTIES BUILD_RPATH "$ORIGIN/../runtime" BUILD_RPATH_USE_ORIGIN ON)
+# Once installed they are in a folder of their own, because the system may have another mpv.
+set_target_properties(mediaplayer PROPERTIES
+    BUILD_RPATH "$ORIGIN/../runtime"
+    BUILD_RPATH_USE_ORIGIN ON
+    INSTALL_RPATH "$ORIGIN/../${KDE_INSTALL_LIBDIR}/mediaplayer")
 target_link_options(mediaplayer PRIVATE -Wl,--disable-new-dtags)
 install(TARGETS mediaplayer ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+install(FILES ${PROJECT_SOURCE_DIR}/LICENSE DESTINATION ${KDE_INSTALL_DATADIR}/licenses/mediaplayer)
+# The licence of the icons asks for it to go with every copy.
+install(FILES icons/LICENSE DESTINATION ${KDE_INSTALL_DATADIR}/licenses/mediaplayer RENAME fluentui-system-icons.txt)
