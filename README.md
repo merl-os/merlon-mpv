@@ -43,6 +43,9 @@ KDE Frameworks 6.
 - **Daily use.** It goes on where you left off, shows a picture of each moment over the seek bar, follows the
   films of the folder, stays on top, takes pictures of the film, obeys the media keys and the Plasma widget,
   and keeps the screen on while there is a film.
+- **Light.** It opens in 0.15 s, and a 4K HDR film is playing in 0.6 s. While it does, the player takes under 300 MiB
+  of memory, most of it libraries and the driver of the graphics card: its own are some 90.
+- **Shared folders.** Films in those of Windows (`smb://`) and by SSH (`sftp://`), through `kio-fuse`.
 - **Settings**, in a page and in a file that can also be written by hand
   (`~/.config/mediaplayer/settings.toml`), where any option of mpv fits under `[mpv]`.
 
@@ -59,10 +62,11 @@ scripts/dev.sh uninstall
 ```
 
 This way it carries its own patched `libmpv` (Vulkan + Wayland subsurface embedding), `libplacebo` and FFmpeg,
-about 40 MB in all, and plays the usual formats whatever the system has.
+about 40 MB in all, and plays the usual formats whatever the system has. That FFmpeg is the original one, only with
+what a player uses, and links with 200 libraries less than those of the distributions.
 
 For a distribution, `scripts/dev.sh rpm` builds the package and `scripts/rpmtest.sh <folder>` checks it without
-installing anything on the system. The package carries our patched `libmpv` (see `patches/mpv/`) and `libplacebo`,
+installing anything on the system. The package carries our patched `libmpv` (see `patches/`) and `libplacebo`,
 because upstream mpv does not yet support attaching `vo=gpu-next` over Vulkan to an external Wayland subsurface,
 and uses the FFmpeg of the system. That of Fedora has neither H.264 nor HEVC, which most films are in:
 `libavcodec-freeworld`, of [RPM Fusion](https://rpmfusion.org), adds them.
@@ -77,9 +81,9 @@ mediaplayer -o tone-mapping=bt.2390 film.mkv  # any option of mpv
 
 `scripts/fidelity.sh` checks it in an isolated session, in about a minute, without touching yours:
 
-- No value of a 10-bit test chart changes by more than 1.5 levels of 1023 at 4K: **0.88 levels** in HDR (on a
-  screen that can show the whole film) and **1.39 levels** in SDR. mpv keeps its intermediate work in 16-bit floats
-  and passes the full 16-bit float swapchain to KWin without extra dithering.
+- No value of a 10-bit test chart changes by more than 1.2 levels of 1023 at 4K: **0.65 levels** in HDR (on a
+  screen that can show the whole film) and **1.06 levels** in SDR. mpv keeps its intermediate work in 16-bit floats
+  and hands KWin 10 bits, dithered.
 - 239 frames of a 4K HDR film at 24 fps on a 60 Hz screen, with and without the controls: 0 off cadence, 0 gaps,
   exact 3:2 pulldown (`{'2': 119, '3': 120}`), using ~5.4 % of one CPU core with native Vulkan Video (`vulkan`).
 - `scripts/codecs.sh` verifies 16 scenarios across 12 generated files (H.264 8-bit/10-bit/portrait/1080i,
@@ -104,8 +108,17 @@ that you need a colorimeter.
 
 ## Licence
 
-GPL-3.0-or-later. The package includes our patched mpv (GPL-2.0-or-later; our exact modifications are published
-in [`patches/mpv/`](patches/mpv/README.md)) and libplacebo (LGPL-2.1-or-later), with their licences. The icons are
-from Microsoft's Fluent System Icons, under the MIT licence (`src/icons`). This project is not related to Microsoft.
+GPL-3.0-or-later. With the player go, with their licences:
+
+- mpv (GPL-2.0-or-later) and libplacebo (LGPL-2.1-or-later), with all our changes in [`patches/`](patches/mpv/README.md).
+- With `scripts/dev.sh install`, but not in the package, also FFmpeg without any change, built under the GPL version 3
+  or later and with nothing that is not free (`--enable-nonfree`), and the libraries of Fedora that the system lacks.
+  `share/licenses/mediaplayer/LIBRARIES.txt` tells the exact version of each, how FFmpeg is configured, and where the
+  source code is.
+
+Some formats, such as H.264 and HEVC, are patented in some countries. The package does not carry their decoders.
+
+The icons are from Microsoft's Fluent System Icons, under the MIT licence (`src/icons`). This project is not related to
+Microsoft.
 
 The film of the screenshot is made from the “Altai” wallpaper of Plasma, by Alesya Khoteeva (CC BY-SA 4.0).

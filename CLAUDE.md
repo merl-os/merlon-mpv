@@ -15,6 +15,7 @@ for the decisions, with the measurements behind them.
     scripts/codecs.sh                             # multi-codec HDR/HLG/SDR playback, fallback, and thumbnails matrix
     scripts/sandbox.sh <folder> <command…>        # anything else in that isolated session
     scripts/dev.sh rpm && scripts/rpmtest.sh <folder>    # the package and its checks
+    scripts/dev.sh upstream                       # whether patches/ still fit the mpv and libplacebo of today, and build
     scripts/kinoite.sh                                   # installs it on the Kinoite image; this is what CI runs
 
 `ui.sh` takes the actions of `tools/poke` (`key ctrl+k`, `move x y`, `click`, `wheel 1`, `wait ms`, `shot file`,
@@ -33,6 +34,15 @@ permission**. No test touches the display settings of the session.
   rounded-corner clipping, SDR gamma-keep tagging, presentation/color callbacks, and 10-bit capture. Published in
   the repository for GPL-2.0-or-later compliance and applied automatically by `scripts/dev.sh`,
   `.devcontainer/Containerfile`, and `packaging/mediaplayer.spec`.
+  `0002-ten-bit-swapchain.patch` asks for 10 bits instead of 16-bit floats.
+- `patches/libplacebo/`: only the Vulkan queues that are used (0.6 s less to start on NVIDIA), and 10-bit swapchains
+  when asked for. Patches are applied with `--fuzz=0`: keep them small, and one matter each.
+- FFmpeg is upstream **without changes**, reduced with options of `configure` in `.devcontainer/Containerfile`
+  (`/opt/ffmpeg`), GPLv3 and never `--enable-nonfree`. `scripts/licences.sh` installs the licences of all that goes with
+  the player, and fails if there is a library without one.
+- `.github/workflows/updates.yml`: every week, `scripts/update.sh` moves to the new versions of mpv, libplacebo, FFmpeg
+  and the headers of NVIDIA; if it builds and passes, `scripts/propose.sh` opens a pull request with a package to try.
+  What needs a graphics card (`fidelity.sh`, `codecs.sh`) is run by hand before merging it.
 - `protocols/`: Wayland protocol XMLs (`kde-output-device-v2`, `plasma-window-management`, `fake-input`,
   `wlr-layer-shell-unstable-v1`), generated via `wayland-scanner` at CMake configure time.
 - `src/engine/`, in C++20: everything that is not the window.
@@ -48,11 +58,13 @@ permission**. No test touches the display settings of the session.
   - `wayland.{h,cpp}`: `Screens` (`kde_output_device_v2`), `Awake` (`zwp_idle_inhibit_v1`), and `toggleOnTop`
     (`org_kde_plasma_window_management`) on private Wayland event queues.
   - `sound.{h,cpp}`: what PipeWire reports the audio output takes untouched.
-  - `thumbnails.{h,cpp}`: direct single-keyframe CPU decoder (`libavformat`/`libavcodec`/`libswscale`, 1 thread,
+  - `drivers.{h,cpp}`: with only NVIDIA cards, keeps EGL and Vulkan from loading Mesa and LLVM.
+  - `thumbnails.{h,cpp}`: direct single-keyframe CPU decoder (`libavformat`/`libavcodec`/`libswscale`, 4 slice threads,
     per-decode codec teardown, 16-entry LRU cache) for seek previews and Home covers.
   - `mpv.{h,cpp}`: RAII wrapper around `mpv_handle`.
   - `memory.{h,cpp}`: glibc arena tuning (`mallopt`), `malloc_trim`, and `/proc/self/status` memory reporting for `--measure`.
-- `src/`, in C++20: `Window` (black, with rounded corners), `Film` (`QQmlPropertyMap` exposing engine state directly
+- `src/`, in C++20: `Window` (one pixel stretched by the compositor when it is square, `PlainPixel`; painted only for
+  the rounded corners), `Film` (`QQmlPropertyMap` exposing engine state directly
   to QML), `Mpris`, `NightLight`, `Shadow`, `CaptionGlyph`.
 - `src/qml/`: the interface, a transparent `QQuickView` window above the video subsurface. Colours and sizes are in
   `Look.qml`.
@@ -70,7 +82,7 @@ in sRGB. When the controls go, so does their surface.
   invoke a Wayland destructor request on a proxy wrapper — wrap the parent factory instead so the child proxy
   inherits the queue.
 - **Native Vulkan presentation & color management**: `vo=gpu-next` on `waylandvk` handles `wp_presentation`,
-  `wp_fifo_v1`, `VOCTRL_GET_DISPLAY_FPS`, and `wp-color-management-v1` directly (16-bit float or 10-bit swapchains,
+  `wp_fifo_v1`, `VOCTRL_GET_DISPLAY_FPS`, and `wp-color-management-v1` directly (10-bit swapchains,
   no OpenGL/EGL bridge and no artificial audio-delay offset), with `hwdec=vulkan,vaapi` sharing the Vulkan
   device and falling back cleanly to CPU (capped at 6 `vd-lavc-threads`, avoiding dead CUDA context leaks on
   unsupported codecs). `target-colorspace-hint-mode=source` preserves the film's mastering display metadata while
@@ -78,6 +90,11 @@ in sRGB. When the controls go, so does their surface.
 - **SDR shadows untouched (`sdr-gamma=keep`)**: `Director` sets `target-trc=<film curve>` and calls
   `mpv_wayland_embed_set_sdr_gamma22(mpv, true)` so mpv skips BT.1886-to-2.2 lifting while the Wayland surface is
   still tagged `gamma22` + `sRGB` so KWin does not lift it either.
+- **Order of the start**: the window and the film first, and the interface (QML, Kirigami) while mpv opens the file.
+  `Film` keeps what the engine tells until `start()`. Anything slow before `window.show()` is seen by the user.
+- **Memory**: the engine is only awoken by a frame when somebody is measuring; what is freed goes back to the system one
+  second after the film is closed; the file dialogs, whatever loads image plugins, and the pages load when used.
+- The image has the hash of its recipe: after changing the Containerfile, `scripts/dev.sh image`.
 - Films are loaded paused and start when their first frame is drawn; otherwise the first frames can be lost while
   colour is agreed on.
 - `PlaybackRestart` on Vulkan can arrive before the second `track-list` notification marks the video track selected;

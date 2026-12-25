@@ -4,6 +4,7 @@
 #
 #   scripts/licences.sh <folder of the libraries> <folder for the licences>
 set -euo pipefail
+# Nothing here may close a pipe before the end ("head", "grep -m1"): with pipefail that is an error, now and then.
 
 libraries="$1" out="$2"
 pinned() { sed -n "s/^ARG $1=//p" .devcontainer/Containerfile; }
@@ -18,8 +19,9 @@ for library in "${libraries}"/*.so*; do
       install -m 644 /src/ffmpeg/LICENSE.md "${out}/ffmpeg-parts.md" ;;
     *)
       # Of Fedora, that puts each licence in the folder of its package.
-      package="$(rpm -qf --qf '%{NAME}\n' "$(ldconfig -p | sed -n "s,.*${name} .*=> ,,p" | head -1)" | head -1)"
-      source="$(rpm -q --qf '%{SOURCERPM}\n' "${package}" | head -1)"
+      path="$(ldconfig -p | awk -v name="${name}" '$1 == name && !found++ { print $NF }')"
+      package="$(rpm -qf --qf '%{NAME}' "${path}")"
+      source="$(rpm -q --qf '%{SOURCERPM}' "${package}")"
       mapfile -t files < <(rpm -q --licensefiles "${package}" | sort -u)
       ((${#files[@]})) || { echo "No licence for ${name}, of ${package}" >&2; exit 1; }
       for file in "${files[@]}"; do install -m 644 "${file}" "${out}/${package}-$(basename "${file}")"; done
@@ -31,7 +33,7 @@ done
   echo
   echo "FFmpeg $(pinned FFMPEG), without changes, from https://github.com/FFmpeg/FFmpeg"
   echo "  under the GPL version 3 or later (ffmpeg.txt, ffmpeg-parts.md), configured with:"
-  strings "${libraries}"/libavutil.so.* | grep -m1 -e '--prefix=' | sed 's/^/  /'
+  strings "${libraries}"/libavutil.so.* | awk '/--prefix=/ && !found++ { print "  " $0 }'
   echo "mpv $(pinned MPV), from https://github.com/mpv-player/mpv"
   echo "  with patches/mpv of the player, under the GPL version 2 or later (mpv.txt)"
   echo "libplacebo $(pinned LIBPLACEBO), from https://code.videolan.org/videolan/libplacebo"
