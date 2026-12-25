@@ -101,7 +101,8 @@ that you need a colorimeter.
   tells when it is worth it and opens the page of the system where it is done.
 - 24 fps films stutter on a 60 Hz screen: it is said, but cannot be avoided without changing the mode of the screen.
 - KWin always composes the video, even in full screen; it has not been seen to hand it directly to the screen.
-- Everything has been developed on an NVIDIA card (RTX 2080 Ti). AMD and Intel are pending.
+- Everything has been developed on an NVIDIA card (RTX 2080 Ti). AMD and Intel are pending, also in
+  the [comparison with other players](docs/comparison.md).
 - Disc menus, and looking for subtitles on the Internet.
 - Dolby and DTS to a receiver: written, but there was none to test it with.
 - It needs Wayland, and has only been tested on Plasma 6.8.
