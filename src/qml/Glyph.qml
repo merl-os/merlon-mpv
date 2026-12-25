@@ -1,5 +1,5 @@
 import QtQuick
-import org.kde.kirigami as Kirigami
+import org.kde.kirigami.primitives as Kirigami
 
 /** One of our own icons, in the colour of the text. */
 Kirigami.Icon {

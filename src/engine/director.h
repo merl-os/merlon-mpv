@@ -21,6 +21,7 @@
 #include <QVariantMap>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -177,6 +178,7 @@ private:
     void osd(const QString &id, const QVariant &value = {}) const;
     void openPaths(const QStringList &paths, bool append);
     void loadPath(const std::optional<QString> &path);
+    void loadFile(const QString &file, const QString &options) const;
     void tellPlaylist() const;
     void afterTheEnd();
     void addSubtitle(const QString &path);
@@ -206,6 +208,8 @@ private:
     std::mutex m_queueMutex;
     std::deque<Message> m_queue;
     std::mutex m_clockMutex;
+    /** Being told of every frame would wake this thread up sixty times a second for nothing. */
+    std::atomic<bool> m_wantsFrame = false;
     PresentClock m_clock;
     double m_lastPresentedRefresh = 0.0;
     std::thread m_thread;
@@ -225,6 +229,8 @@ private:
     Playlist m_playlist;
     std::optional<OpenFilm> m_film;
     std::optional<OpenFilm> m_loading;
+    /** The options of the one that is loading, while where it is gets mounted. */
+    std::optional<QString> m_mounting;
     std::vector<Track> m_tracks;
     bool m_paused = false;
     bool m_faceRequested = false;
@@ -246,9 +252,12 @@ private:
     std::deque<Counted> m_counted;
     std::chrono::steady_clock::time_point m_settled = std::chrono::steady_clock::now();
     bool m_trimmed = false;
+    /** After closing a film: mpv says so before it has let go of what it had. */
+    std::optional<std::chrono::steady_clock::time_point> m_giveBackAt;
 
     QVariantMap m_library;
     std::set<QString> m_pictured;
+    std::jthread m_search;
     std::optional<std::filesystem::path> m_capturePath;
     std::optional<MeasureJob> m_measure;
 };

@@ -61,7 +61,7 @@ T.AbstractButton {
                 anchors.fill: parent
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
-                source: card.pictured && card.about.face ? host.url(card.about.face) : ""
+                source: card.pictured && card.about.face ? `image://face/${encodeURIComponent(card.about.face)}` : ""
             }
             Rectangle {
                 anchors.fill: parent

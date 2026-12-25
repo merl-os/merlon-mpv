@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Dialogs
 
 /** What is chosen for ever. What is only for the video that is open is in its panels. */
 Page {
@@ -245,7 +244,7 @@ Page {
             }
             PushButton {
                 text: i18nc("@action:button", "Choose…")
-                onClicked: pictures.open()
+                onClicked: pictures.active ? pictures.item.open() : pictures.active = true
             }
         }
         SettingCard {
@@ -271,11 +270,22 @@ Page {
             }
         }
     }
-    FolderDialog {
+    Loader {
         id: pictures
-        parentWindow: host
-        title: i18nc("@title:window", "Folder for the pictures of the video")
-        currentFolder: page.chosen.pictures ? host.url(page.chosen.pictures) : ""
-        onAccepted: film.choose("pictures", host.path(selectedFolder))
+        active: false
+        source: "FolderPicker.qml"
+        onLoaded: {
+            item.title = i18nc("@title:window", "Folder for the pictures of the video");
+            if (page.chosen.pictures) {
+                item.currentFolder = host.url(page.chosen.pictures);
+            }
+            item.open();
+        }
+    }
+    Connections {
+        target: pictures.item
+        function onPicked(path) {
+            film.choose("pictures", path);
+        }
     }
 }

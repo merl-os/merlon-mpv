@@ -73,6 +73,13 @@ void Director::answer(const QJsonObject &request)
             paths.append(v.toString());
         }
         openPaths(paths, request.value(u"append"_s).toBool());
+    } else if (cmd == "mounted"_L1) {
+        const QString path = request.value(u"path"_s).toString();
+        // Unless another one has been opened while it was waited for.
+        if (m_mounting && m_loading && m_loading->path == path) {
+            const QString file = request.value(u"file"_s).toString();
+            loadFile(file.isEmpty() ? path : file, *std::exchange(m_mounting, std::nullopt));
+        }
     } else if (cmd == "key"_L1) {
         const QString key = request.value(u"key"_s).toString();
         const bool again = request.value(u"again"_s).toBool();
@@ -291,11 +298,22 @@ void Director::loadPath(const std::optional<QString> &path)
     m_paused = false;
     tell({{u"pause"_s, false}});
     settlePassthrough();
-    command(ReplyNothing, {u"loadfile"_s, film.path, u"replace"_s, u"-1"_s, options.join(u',')});
+    m_mounting.reset();
+    if (isShare(film.path)) {
+        m_mounting = options.join(u',');
+        emitEvent(u"mount"_s, {{u"path"_s, film.path}});
+    } else {
+        loadFile(film.path, options.join(u','));
+    }
     m_loading = std::move(film);
     if (resumed) {
         osd(u"resumed"_s, *resumed);
     }
+}
+
+void Director::loadFile(const QString &file, const QString &options) const
+{
+    command(ReplyNothing, {u"loadfile"_s, file, u"replace"_s, u"-1"_s, options});
 }
 
 void Director::tellPlaylist() const

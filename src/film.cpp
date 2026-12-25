@@ -3,7 +3,20 @@
 
 #include "engine/director.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+
+#include <utility>
+
 using namespace Qt::StringLiterals;
+
+namespace
+{
+/** In milliseconds: somebody may be typing a password. */
+constexpr int s_mountWithin = 120000;
+}
 
 Film::Film(QObject *parent)
     : QQmlPropertyMap(this, parent)
@@ -103,8 +116,23 @@ QImage Film::thumbnail() const
     return m_thumbnail;
 }
 
+void Film::start()
+{
+    for (const QVariantMap &told : std::exchange(m_held, std::nullopt).value_or(QList<QVariantMap>())) {
+        receive(told);
+    }
+}
+
 void Film::receive(const QVariantMap &told)
 {
+    if (m_held) {
+        m_held->append(told);
+        return;
+    }
+    if (told.value(u"event"_s) == "mount"_L1) {
+        mount(told.value(u"path"_s).toString());
+        return;
+    }
     if (told.contains(u"event"_s)) {
         Q_EMIT happened(told);
         return;
@@ -119,6 +147,22 @@ void Film::receive(const QVariantMap &told)
         insert(it.key(), it->isNull() && list ? QVariant(QVariantList()) : it.value());
     }
     Q_EMIT this->told(told);
+}
+
+/** KIO shows shared folders as files, and asks for the password if there is one. */
+void Film::mount(const QString &path)
+{
+    auto message = QDBusMessage::createMethodCall(u"org.kde.KIOFuse"_s, u"/org/kde/KIOFuse"_s, u"org.kde.KIOFuse.VFS"_s, u"mountUrl"_s);
+    message << path;
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, s_mountWithin), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, path, watcher] {
+        const QDBusPendingReply<QString> reply = *watcher;
+        if (reply.isError()) {
+            qWarning().noquote() << path << reply.error().message();
+        }
+        ask({{u"do"_s, u"mounted"_s}, {u"path"_s, path}, {u"file"_s, reply.isError() ? QString() : reply.value()}});
+        watcher->deleteLater();
+    });
 }
 
 void Film::ask(const QJsonObject &request)

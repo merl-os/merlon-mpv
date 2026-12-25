@@ -27,6 +27,7 @@ namespace
 constexpr auto s_warmUp = std::chrono::seconds(4);
 constexpr auto s_rememberEvery = std::chrono::seconds(30);
 constexpr auto s_startWithin = std::chrono::milliseconds(500);
+constexpr auto s_letGoWithin = std::chrono::seconds(1);
 constexpr auto s_judgeEvery = std::chrono::seconds(1);
 constexpr size_t s_secondsJudged = 20;
 constexpr double s_tellEvery = 0.1;
@@ -268,7 +269,7 @@ Director::Director(wl_display *display,
         {u"vd-lavc-threads"_s, QString::number(swThreads)},
         {u"demuxer-max-bytes"_s, u"32MiB"_s},
         {u"demuxer-max-back-bytes"_s, u"16MiB"_s},
-        {u"demuxer-readahead-secs"_s, u"10"_s},
+        {u"demuxer-readahead-secs"_s, u"2"_s},
         {u"video-sync"_s, u"display-resample"_s},
         {u"wayland-content-type"_s, u"video"_s},
         {u"keep-open"_s, u"yes"_s},
@@ -359,7 +360,10 @@ Director::Director(wl_display *display,
         static_cast<Director *>(ud)->post(MsgColorRefused{refused});
     };
     cbs.on_frame_drawn = [](void *ud) {
-        static_cast<Director *>(ud)->post(MsgFrameDrawn{});
+        auto *self = static_cast<Director *>(ud);
+        if (self->m_wantsFrame.exchange(false)) {
+            self->post(MsgFrameDrawn{});
+        }
     };
     cbs.on_capture = [](void *ud, const uint16_t *rgb10, int width, int height) {
         if (!rgb10 || width <= 0 || height <= 0) {
@@ -417,6 +421,8 @@ Director::~Director()
             m_thread.join();
         }
     }
+    // It gives what it finds to the queue of this one.
+    m_search = {};
     m_thumbnails.reset();
     // Destroy mpv before Wayland helpers so the VO unregisters its callbacks cleanly.
     m_mpv.reset();
@@ -502,7 +508,7 @@ void Director::run()
     m_awake = std::make_unique<Awake>(m_wlDisplay, m_wlParent);
 
     while (true) {
-        const double timeout = m_measure ? 0.1 : (m_film ? 1.0 : -1.0);
+        const double timeout = m_measure ? 0.1 : (m_film || m_giveBackAt ? 1.0 : -1.0);
         MpvEvent ev = m_mpv->wait(timeout);
         handleMpvEvent(std::move(ev));
 
@@ -522,6 +528,10 @@ void Director::run()
 
         if (m_startBy && Clock::now() > *m_startBy) {
             startPlayback();
+        }
+        if (m_giveBackAt && Clock::now() > *m_giveBackAt) {
+            m_giveBackAt.reset();
+            Memory::giveBack();
         }
         keepMeasuring();
         stayAwake();
@@ -612,6 +622,7 @@ void Director::handleMpvEvent(MpvEvent &&event)
         makeFace();
         if (m_starting) {
             m_startBy = Clock::now() + s_startWithin;
+            m_wantsFrame = true;
         }
         if (m_film && m_film->pendingSubtitle) {
             const QString sub = *std::exchange(m_film->pendingSubtitle, std::nullopt);
@@ -623,7 +634,6 @@ void Director::handleMpvEvent(MpvEvent &&event)
         if (!m_loading) {
             startPlayback();
             m_thumbnails->of(std::nullopt);
-            Memory::giveBack();
         }
         if (end->error) {
             const auto cur = m_playlist.current();
@@ -687,7 +697,7 @@ void Director::handleProperty(const QString &name, const QJsonValue &value)
         if (value.toBool() && !m_loading) {
             tell({{u"loaded"_s, false}, {u"recent"_s, m_history.recent()}});
             lookForFilms();
-            Memory::giveBack();
+            m_giveBackAt = Clock::now() + s_letGoWithin;
         }
         return;
     } else if (name == "audio-device-list"_L1) {
@@ -1195,15 +1205,14 @@ void Director::makeFace()
 
 void Director::lookForFilms()
 {
-    auto folders = m_settings.settings.library();
-    std::weak_ptr<Mpv> weakMpv = m_mpv;
-    std::thread([this, folders = std::move(folders), weakMpv = std::move(weakMpv)] {
+    // The one before, if it has not finished, is told to stop and waited for.
+    m_search = std::jthread([this, folders = m_settings.settings.library()](std::stop_token stop) {
         pthread_setname_np(pthread_self(), "library");
-        auto found = scanLibrary(folders);
-        if (weakMpv.lock()) {
+        auto found = scanLibrary(folders, stop);
+        if (!stop.stop_requested()) {
             post(MsgLibrary{std::move(found)});
         }
-    }).detach();
+    });
 }
 
 void Director::tellLibrary(const std::vector<FoundFilm> &found)
