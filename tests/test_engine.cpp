@@ -4,6 +4,7 @@
 #include "engine/actions.h"
 #include "engine/clock.h"
 #include "engine/director.h"
+#include "engine/drivers.h"
 #include "engine/fidelity.h"
 #include "engine/history.h"
 #include "engine/library.h"
@@ -627,6 +628,42 @@ void testHistoryPlaylistLibrarySound()
         CHECK(found[0].path.endsWith("new.mp4"_L1));
         CHECK(found[1].path.endsWith("middle.webm"_L1));
         CHECK(found[2].path.endsWith("old.mkv"_L1));
+
+        std::stop_source closing;
+        closing.request_stop();
+        CHECK(scanLibrary({lib}, closing.get_token()).empty());
+    }
+
+    // Shared folders: only what our FFmpeg does not open by itself.
+    {
+        CHECK(isShare(u"smb://nas/films/a b.mkv"_s));
+        CHECK(isShare(u"sftp://nas/a.mkv"_s));
+        CHECK(!isShare(u"https://example.org/smb://a.mkv"_s));
+        CHECK(!isShare(u"/home/a/smb/a.mkv"_s));
+        CHECK(!isShare(u""_s));
+    }
+
+    // Drivers.
+    {
+        const auto card = [&](const fs::path &cards, const char *name, const char *driver) {
+            fs::create_directories(cards / name / "device");
+            fs::create_symlink(fs::path("../../../bus/pci/drivers") / driver, cards / name / "device/driver");
+        };
+        const fs::path one = base / "one";
+        card(one, "card1", "nvidia");
+        fs::create_directories(one / "card1-DP-1");
+        fs::create_directories(one / "renderD128");
+        CHECK(onlyNvidia(one));
+        const fs::path two = base / "two";
+        card(two, "card0", "amdgpu");
+        card(two, "card1", "nvidia");
+        CHECK(!onlyNvidia(two));
+        const fs::path open = base / "nouveau";
+        card(open, "card0", "nouveau");
+        CHECK(!onlyNvidia(open));
+        fs::create_directories(base / "none");
+        CHECK(!onlyNvidia(base / "none"));
+        CHECK(!onlyNvidia(base / "missing"));
     }
 
     // Sound (PipeWire dump parser).
