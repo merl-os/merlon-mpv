@@ -1,0 +1,1672 @@
+diff -ruN '--exclude=.git' /src/mpv/common/global.h build/mpv-src/common/global.h
+--- a/common/global.h	2026-12-24 16:58:13.000000000 +0000
++++ b/common/global.h	2026-12-25 13:02:55.859568566 +0000
+@@ -12,6 +12,7 @@
+     struct stats_base *stats;
+     struct demux_packet_pool *packet_pool;
+     struct curl_ctx *curl;
++    struct mp_wayland_embed *wayland_embed;
+ };
+ 
+ #endif
+diff -ruN '--exclude=.git' /src/mpv/include/mpv/wayland_embed.h build/mpv-src/include/mpv/wayland_embed.h
+--- a/include/mpv/wayland_embed.h	1970-01-01 00:00:00.000000000 +0000
++++ b/include/mpv/wayland_embed.h	2026-12-25 13:02:55.860324094 +0000
+@@ -0,0 +1,115 @@
++/* Copyright (C) 2026 Merlon Media Player contributors
++ *
++ * This file is part of mpv.
++ *
++ * mpv is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * mpv is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#ifndef MPV_WAYLAND_EMBED_H_
++#define MPV_WAYLAND_EMBED_H_
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include "client.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++struct wl_display;
++struct wl_surface;
++
++/**
++ * Preferred colour description reported by the Wayland compositor for the
++ * output the video surface is on. Luminances are in cd/m² (nits), unscaled.
++ */
++typedef struct mpv_wayland_display_color {
++    double reference;
++    double maximum;
++    double target_minimum;
++    double target_maximum;
++    bool has_gamut;
++    double gamut[4][2];
++} mpv_wayland_display_color;
++
++/**
++ * Callbacks invoked from mpv's VO thread. Any callback may be NULL.
++ */
++typedef struct mpv_wayland_embed_callbacks {
++    void (*on_surface_ready)(void *ctx);
++    void (*on_present)(void *ctx, int64_t time_ns, int64_t refresh_ns,
++                       bool from_player, bool repeat, bool direct, bool discarded);
++    void (*on_display_color)(void *ctx, const mpv_wayland_display_color *color);
++    void (*on_output)(void *ctx, const char *output_name, double refresh_hz);
++    void (*on_color_refused)(void *ctx, bool refused);
++    void (*on_frame_drawn)(void *ctx);
++    void (*on_capture)(void *ctx, const uint16_t *rgb10, int width, int height);
++} mpv_wayland_embed_callbacks;
++
++/**
++ * Embed mpv's native Wayland video output (e.g. vo=gpu-next over Vulkan) as a
++ * wl_subsurface of `parent` on the caller's existing `display` connection.
++ * Must be called before the VO is initialized (typically before mpv_initialize).
++ * Both `display` and `parent` must outlive the mpv instance.
++ */
++MPV_EXPORT int mpv_wayland_embed_set(mpv_handle *ctx,
++                                     struct wl_display *display,
++                                     struct wl_surface *parent,
++                                     const mpv_wayland_embed_callbacks *callbacks,
++                                     void *userdata);
++
++/**
++ * Update the logical size (window coordinates), pixel size, fullscreen state
++ * (uses exact output mode pixels on fractional scales), and rounded corner
++ * radius (in window coordinates, 0 for square). Thread-safe.
++ */
++MPV_EXPORT void mpv_wayland_embed_resize(mpv_handle *ctx,
++                                         int logical_w, int logical_h,
++                                         int pixel_w, int pixel_h,
++                                         bool fullscreen, int corner_radius);
++
++/**
++ * Place mpv's video subsurface below `sibling` (another subsurface of the same
++ * parent, such as a transparent overlay of controls). Thread-safe.
++ */
++MPV_EXPORT void mpv_wayland_embed_place_below(mpv_handle *ctx, struct wl_surface *sibling);
++
++/**
++ * When true, SDR outputs are tagged as gamma 2.2 / sRGB for the Wayland
++ * compositor even if mpv renders with the video's native transfer (e.g. BT.1886),
++ * preventing shadow lift by the compositor. Thread-safe.
++ */
++MPV_EXPORT void mpv_wayland_embed_set_sdr_gamma22(mpv_handle *ctx, bool force_gamma22);
++
++/**
++ * Request a 10-bit RGB readback of the next rendered output frame via
++ * `callbacks.on_capture`. Thread-safe.
++ */
++MPV_EXPORT void mpv_wayland_embed_capture(mpv_handle *ctx);
++
++/**
++ * Query the active GPU renderer name and output bit depth (8 or 10).
++ * Returns 0 on success or a negative mpv_error code. Thread-safe.
++ */
++MPV_EXPORT int mpv_wayland_embed_get_info(mpv_handle *ctx,
++                                          char *renderer_buf, size_t renderer_size,
++                                          int *out_bits);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* MPV_WAYLAND_EMBED_H_ */
+diff -ruN '--exclude=.git' /src/mpv/meson.build build/mpv-src/meson.build
+--- a/meson.build	2026-12-24 16:58:13.000000000 +0000
++++ b/meson.build	2026-12-25 13:02:55.860600285 +0000
+@@ -1857,7 +1857,7 @@
+ 
+     headers = ['include/mpv/client.h', 'include/mpv/render.h',
+                'include/mpv/render_d3d11.h', 'include/mpv/render_gl.h',
+-               'include/mpv/stream_cb.h']
++               'include/mpv/stream_cb.h', 'include/mpv/wayland_embed.h']
+     install_headers(headers, subdir: 'mpv')
+ 
+     # Allow projects to build with libmpv by cloning into ./subprojects/mpv
+diff -ruN '--exclude=.git' /src/mpv/video/out/meson.build build/mpv-src/video/out/meson.build
+--- a/video/out/meson.build	2026-12-24 16:58:13.000000000 +0000
++++ b/video/out/meson.build	2026-12-25 13:02:55.861214534 +0000
+@@ -61,4 +61,4 @@
+ 
+ dependencies += [client_protocols, wayland['deps']]
+ 
+-sources += files('wayland_common.c')
++sources += files('wayland_common.c', 'wayland_embed.c')
+diff -ruN '--exclude=.git' /src/mpv/video/out/vo_gpu_next.c build/mpv-src/video/out/vo_gpu_next.c
+--- a/video/out/vo_gpu_next.c	2026-12-24 16:58:13.000000000 +0000
++++ b/video/out/vo_gpu_next.c	2026-12-25 13:07:37.057568694 +0000
+@@ -17,10 +17,19 @@
+  * License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++#include <math.h>
++#include "config.h"
+ #include <libplacebo/colorspace.h>
++#include <libplacebo/dispatch.h>
++#include <libplacebo/shaders/custom.h>
++#include <libplacebo/shaders/sampling.h>
+ #include <libplacebo/swapchain.h>
++#if HAVE_VULKAN
++#include <libplacebo/vulkan.h>
++#endif
+ 
+ #include "common/common.h"
++#include "common/global.h"
+ #include "common/msg.h"
+ #include "misc/bstr.h"
+ #include "options/m_config.h"
+@@ -31,6 +40,10 @@
+ #include "gpu/context.h"
+ #include "gpu_next/context.h"
+ #include "gpu_next/video.h"
++#if HAVE_WAYLAND
++#include "wayland_common.h"
++#include "wayland_embed_internal.h"
++#endif
+ 
+ struct priv {
+     struct mp_log *log;
+@@ -38,10 +51,156 @@
+     struct gpu_ctx *context;
+     pl_swapchain sw;
+     struct mppl_video *renderer;
++    pl_dispatch corner_dp;
+     bool frame_pending;
+     struct mp_image_params target_params;
+ };
+ 
++#if HAVE_WAYLAND
++static void apply_rounded_corners(struct priv *p, pl_tex target, int logical_w, int radius)
++{
++    if (!p->corner_dp || radius <= 0 || logical_w <= 0)
++        return;
++    const int w = target->params.w;
++    const int h = target->params.h;
++    if (w <= 0 || h <= 0)
++        return;
++    if (!(target->params.format->caps & PL_FMT_CAP_BLENDABLE))
++        return;
++
++    const float px_radius = (float)lround((double)radius * (double)w / (double)logical_w);
++    const int r = (int)px_radius + 1;
++    if (r <= 1)
++        return;
++
++    static const struct pl_blend_params blend = {
++        .src_rgb   = PL_BLEND_ZERO,
++        .dst_rgb   = PL_BLEND_SRC_ALPHA,
++        .src_alpha = PL_BLEND_ZERO,
++        .dst_alpha = PL_BLEND_SRC_ALPHA,
++    };
++
++    const pl_rect2d rects[4] = {
++        {0,     0,     MPMIN(r, w), MPMIN(r, h)},
++        {MPMAX(0, w - r), 0, w, MPMIN(r, h)},
++        {0,     MPMAX(0, h - r), MPMIN(r, w), h},
++        {MPMAX(0, w - r), MPMAX(0, h - r), w, h},
++    };
++    const float shape[3] = {(float)w, (float)h, px_radius};
++
++    for (int i = 0; i < 4; ++i) {
++        pl_shader sh = pl_dispatch_begin(p->corner_dp);
++        struct pl_shader_var var = {
++            .var     = pl_var_vec3("shape"),
++            .data    = shape,
++            .dynamic = true,
++        };
++        struct pl_custom_shader custom = {
++            .description   = "rounded corners",
++            .body          = "vec2 corner = max(abs(gl_FragCoord.xy - shape.xy * 0.5) - (shape.xy * 0.5 - shape.z), 0.0);\n"
++                             "color = vec4(clamp(shape.z - length(corner) + 0.5, 0.0, 1.0));\n",
++            .input         = PL_SHADER_SIG_NONE,
++            .output        = PL_SHADER_SIG_COLOR,
++            .variables     = &var,
++            .num_variables = 1,
++        };
++        if (pl_shader_custom(sh, &custom)) {
++            pl_dispatch_finish(p->corner_dp, pl_dispatch_params(
++                .shader       = &sh,
++                .target       = target,
++                .rect         = rects[i],
++                .blend_params = &blend,
++            ));
++        } else {
++            pl_dispatch_abort(p->corner_dp, &sh);
++        }
++    }
++}
++
++static void capture_tex_rgb10(struct vo *vo, struct priv *p, pl_tex src)
++{
++    struct mp_wayland_embed *embed = vo->wl ? vo->wl->embed : NULL;
++    if (!embed || !src || !p->corner_dp)
++        return;
++
++    pl_gpu gpu = p->context->gpu;
++    const int w = src->params.w;
++    const int h = src->params.h;
++    bool use_unorm16 = true;
++    pl_fmt dl_fmt = pl_find_fmt(gpu, PL_FMT_UNORM, 4, 16, 16,
++                                PL_FMT_CAP_RENDERABLE | PL_FMT_CAP_HOST_READABLE);
++    if (!dl_fmt) {
++        use_unorm16 = false;
++        dl_fmt = pl_find_fmt(gpu, PL_FMT_FLOAT, 4, 32, 32,
++                             PL_FMT_CAP_RENDERABLE | PL_FMT_CAP_HOST_READABLE);
++    }
++    if (!dl_fmt)
++        return;
++
++    pl_tex dl_tex = pl_tex_create(gpu, pl_tex_params(
++        .w             = w,
++        .h             = h,
++        .format        = dl_fmt,
++        .renderable    = true,
++        .host_readable = true,
++    ));
++    if (!dl_tex)
++        return;
++
++    pl_shader sh = pl_dispatch_begin(p->corner_dp);
++    bool copied = pl_shader_sample_nearest(sh, pl_sample_src(.tex = src));
++    if (copied) {
++        copied = pl_dispatch_finish(p->corner_dp, pl_dispatch_params(
++            .shader = &sh,
++            .target = dl_tex,
++        ));
++    } else {
++        pl_dispatch_abort(p->corner_dp, &sh);
++    }
++
++    if (copied) {
++        size_t count = (size_t)w * (size_t)h;
++        size_t elem_size = use_unorm16 ? sizeof(uint16_t) : sizeof(float);
++        void *rgba = malloc(count * 4 * elem_size);
++        uint16_t *rgb10 = malloc(count * 3 * sizeof(uint16_t));
++        if (rgba && rgb10) {
++            if (pl_tex_download(gpu, pl_tex_transfer_params(
++                    .tex = dl_tex,
++                    .ptr = rgba,
++                )))
++            {
++                if (use_unorm16) {
++                    const uint16_t *px = rgba;
++                    for (size_t i = 0; i < count; ++i) {
++                        for (int c = 0; c < 3; ++c) {
++                            rgb10[i * 3 + c] =
++                                (uint16_t)lroundf((float)px[i * 4 + c] * (1023.0f / 65535.0f));
++                        }
++                    }
++                } else {
++                    const float *px = rgba;
++                    for (size_t i = 0; i < count; ++i) {
++                        for (int c = 0; c < 3; ++c) {
++                            float v = MPCLAMP(px[i * 4 + c], 0.0f, 1.0f);
++                            rgb10[i * 3 + c] = (uint16_t)lroundf(v * 1023.0f);
++                        }
++                    }
++                }
++                mp_mutex_lock(&embed->lock);
++                void (*cb)(void *, const uint16_t *, int, int) = embed->callbacks.on_capture;
++                void *ud = embed->userdata;
++                mp_mutex_unlock(&embed->lock);
++                if (cb)
++                    cb(ud, rgb10, w, h);
++            }
++        }
++        free(rgb10);
++        free(rgba);
++    }
++    pl_tex_destroy(gpu, &dl_tex);
++}
++#endif
++
+ static bool set_colorspace_hint(struct priv *p, struct pl_color_space *hint)
+ {
+     struct ra_swapchain *sw = p->ra_ctx->swapchain;
+@@ -87,6 +246,12 @@
+     }
+ 
+     struct pl_swapchain_frame swframe;
++#if HAVE_WAYLAND
++    if (vo->wl && vo->wl->embedded) {
++        vo->wl->next_frame_from_player = !frame->redraw && !frame->still;
++        vo->wl->next_frame_repeat = frame->repeat;
++    }
++#endif
+     bool should_draw = sw->fns->start_frame(sw, NULL); // for wayland logic
+     if (!should_draw || !pl_swapchain_start_frame(p->sw, &swframe)) {
+         mppl_video_skip_frame(p->renderer, frame);
+@@ -97,10 +262,70 @@
+         swframe.color_space = hint;
+     int fb_depth = sw->fns->color_depth ? sw->fns->color_depth(sw) : 0;
+ 
++#if HAVE_WAYLAND
++    bool want_capture = false;
++    int corner_radius = 0;
++    int logical_w = 0;
++    if (vo->wl && vo->wl->embedded && vo->wl->embed) {
++        struct mp_wayland_embed *embed = vo->wl->embed;
++        int depth = swframe.fbo->params.format->component_depth[0];
++        if (swframe.fbo->params.format->type == PL_FMT_FLOAT && depth >= 16)
++            depth = 10;
++        mp_mutex_lock(&embed->lock);
++        embed->output_bits = depth;
++        want_capture = embed->capture_pending;
++        embed->capture_pending = false;
++        mp_mutex_unlock(&embed->lock);
++        corner_radius = vo->wl->embed_corner_radius;
++        logical_w = vo->wl->embed_logical_w;
++    }
++
++    pl_tex cap_tex = NULL;
++    struct pl_swapchain_frame render_swframe = swframe;
++    if (want_capture) {
++        pl_gpu gpu = p->context->gpu;
++        pl_fmt fmt = swframe.fbo->params.format;
++        if ((fmt->caps & PL_FMT_CAP_RENDERABLE) && (fmt->caps & PL_FMT_CAP_BLITTABLE) &&
++            (fmt->caps & PL_FMT_CAP_SAMPLEABLE)) {
++            cap_tex = pl_tex_create(gpu, pl_tex_params(
++                .w          = swframe.fbo->params.w,
++                .h          = swframe.fbo->params.h,
++                .format     = fmt,
++                .sampleable = true,
++                .renderable = true,
++                .storable   = !!(fmt->caps & PL_FMT_CAP_STORABLE),
++                .blit_src   = true,
++                .blit_dst   = true,
++            ));
++            if (cap_tex)
++                render_swframe.fbo = cap_tex;
++        }
++    }
++#endif
++
+     struct mp_image_params target_params;
+-    bool ok = mppl_video_render_frame(p->renderer, frame, &swframe, fb_depth,
++    bool ok = mppl_video_render_frame(p->renderer, frame,
++#if HAVE_WAYLAND
++                                      &render_swframe,
++#else
++                                      &swframe,
++#endif
++                                      fb_depth,
+                                       hint_mode == MPPL_VIDEO_HINT_NONE ? NULL : &hint,
+                                       &target_params);
++#if HAVE_WAYLAND
++    if (cap_tex) {
++        pl_tex_blit(p->context->gpu, pl_tex_blit_params(
++            .src = cap_tex,
++            .dst = swframe.fbo,
++        ));
++        if (ok)
++            capture_tex_rgb10(vo, p, cap_tex);
++        pl_tex_destroy(p->context->gpu, &cap_tex);
++    }
++    if (ok && corner_radius > 0)
++        apply_rounded_corners(p, swframe.fbo, logical_w, corner_radius);
++#endif
+     p->frame_pending = true;
+     if (!ok)
+         return VO_TRUE;
+@@ -130,6 +355,18 @@
+     }
+ 
+     gpu_ctx_swap_buffers(p->context);
++
++#if HAVE_WAYLAND
++    if (vo->wl && vo->wl->embedded && vo->wl->embed) {
++        struct mp_wayland_embed *embed = vo->wl->embed;
++        mp_mutex_lock(&embed->lock);
++        void (*cb)(void *) = embed->callbacks.on_frame_drawn;
++        void *ud = embed->userdata;
++        mp_mutex_unlock(&embed->lock);
++        if (cb)
++            cb(ud);
++    }
++#endif
+ }
+ 
+ static void get_vsync(struct vo *vo, struct vo_vsync_info *info)
+@@ -311,6 +548,7 @@
+     hwdec_devices_set_loader(vo->hwdec_devs, NULL, NULL);
+     hwdec_devices_destroy(vo->hwdec_devs);
+ 
++    pl_dispatch_destroy(&p->corner_dp);
+     p->sw = NULL;
+     gpu_ctx_destroy(&p->context);
+     ra_ctx_destroy(&p->ra_ctx);
+@@ -346,6 +584,28 @@
+     vo->hwdec_devs = hwdec_devices_create();
+     hwdec_devices_set_loader(vo->hwdec_devs, load_hwdec_api, vo);
+     mppl_video_init_hwdecs(p->renderer, vo->hwdec_devs, false);
++
++#if HAVE_WAYLAND
++    if (vo->wl && vo->wl->embedded && vo->wl->embed) {
++        p->corner_dp = pl_dispatch_create(p->context->pllog, p->context->gpu);
++#if HAVE_VULKAN
++        pl_vulkan vk = pl_vulkan_get(p->context->gpu);
++        if (vk && vk->get_proc_addr) {
++            PFN_vkGetPhysicalDeviceProperties get_props =
++                (PFN_vkGetPhysicalDeviceProperties)vk->get_proc_addr(
++                    vk->instance, "vkGetPhysicalDeviceProperties");
++            if (get_props) {
++                VkPhysicalDeviceProperties props = {0};
++                get_props(vk->phys_device, &props);
++                mp_mutex_lock(&vo->wl->embed->lock);
++                snprintf(vo->wl->embed->renderer, sizeof(vo->wl->embed->renderer),
++                         "%s", props.deviceName);
++                mp_mutex_unlock(&vo->wl->embed->lock);
++            }
++        }
++#endif
++    }
++#endif
+     return 0;
+ }
+ 
+diff -ruN '--exclude=.git' /src/mpv/video/out/wayland_common.c build/mpv-src/video/out/wayland_common.c
+--- a/video/out/wayland_common.c	2026-12-24 16:58:13.000000000 +0000
++++ b/video/out/wayland_common.c	2026-12-25 13:02:55.862866897 +0000
+@@ -24,6 +24,7 @@
+ #include <wayland-cursor.h>
+ #include <xkbcommon/xkbcommon.h>
+ 
++#include "common/global.h"
+ #include "common/msg.h"
+ #include "input/input.h"
+ #include "input/keycodes.h"
+@@ -39,6 +40,7 @@
+ #include "stream/stream.h"
+ #include "video/out/gpu/video.h"
+ #include "wayland_common.h"
++#include "wayland_embed_internal.h"
+ #include "win_state.h"
+ 
+ // Generated from wayland-protocols
+@@ -170,6 +172,8 @@
+ struct vo_wayland_feedback_pool {
+     struct wp_presentation_feedback **fback;
+     int64_t *swap; // the swap each feedback belongs to
++    bool *from_player;
++    bool *repeat;
+     struct vo_wayland_state *wl;
+     int last_zero_copy;
+     int last_refresh_kind;
+@@ -326,9 +330,12 @@
+ static bool spawn_cursor(struct vo_wayland_state *wl);
+ 
+ static void add_feedback(struct vo_wayland_feedback_pool *fback_pool,
+-                         struct wp_presentation_feedback *fback, int64_t swap);
+-static int64_t feedback_swap(struct vo_wayland_feedback_pool *fback_pool,
+-                             struct wp_presentation_feedback *fback);
++                         struct wp_presentation_feedback *fback, int64_t swap,
++                         bool from_player, bool repeat);
++static int wayland_roundtrip(struct vo_wayland_state *wl);
++static int wayland_dispatch_pending(struct vo_wayland_state *wl);
++static void apply_embedded_geometry(struct vo_wayland_state *wl);
++static void notify_embedded_output(struct vo_wayland_state *wl);
+ static void apply_keepaspect(struct vo_wayland_state *wl, int *width, int *height);
+ static void get_compositor_preferred_description(struct vo_wayland_state *wl);
+ static void get_shape_device(struct vo_wayland_state *wl, struct vo_wayland_seat *s);
+@@ -1641,8 +1648,13 @@
+      * output must have changed (resolution, scale, etc). All window
+      * geometry and scaling should be recalculated. */
+     if (wl->current_output && wl->current_output->output == wl_output) {
+-        set_surface_scaling(wl);
+-        set_geometry(wl, false);
++        if (wl->embedded) {
++            apply_embedded_geometry(wl);
++            notify_embedded_output(wl);
++        } else {
++            set_surface_scaling(wl);
++            set_geometry(wl, false);
++        }
+         wl->pending_vo_events |= VO_EVENT_RESIZE;
+     }
+ 
+@@ -1703,8 +1715,16 @@
+     }
+ 
+     wl->current_output = entered ? event_output : last_output;
+-    if (outputs == 1)
++    if (wl->embedded) {
++        if (wl->embed_fullscreen) {
++            apply_embedded_geometry(wl);
++            if (!mp_rect_equals(&wl->old_geometry, &wl->geometry))
++                wl->pending_vo_events |= VO_EVENT_RESIZE;
++        }
++        notify_embedded_output(wl);
++    } else if (outputs == 1) {
+         update_output_geometry(wl);
++    }
+     wl->pending_vo_events |= VO_EVENT_WIN_STATE;
+ }
+ 
+@@ -2192,6 +2212,14 @@
+     MP_VERBOSE(wl, "Image description failed: %d, %s\n", cause, msg);
+     wp_color_management_surface_v1_unset_image_description(wl->color_surface);
+     wp_image_description_v1_destroy(image_description);
++    if (wl->embedded && wl->embed) {
++        mp_mutex_lock(&wl->embed->lock);
++        void (*cb)(void *, bool) = wl->embed->callbacks.on_color_refused;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++        if (cb)
++            cb(ud, true);
++    }
+ }
+ 
+ static void image_description_ready2(void *data, struct wp_image_description_v1 *image_description,
+@@ -2203,6 +2231,14 @@
+                                                          WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL);
+     MP_TRACE(wl, "Image description set on color surface.\n");
+     wp_image_description_v1_destroy(image_description);
++    if (wl->embedded && wl->embed) {
++        mp_mutex_lock(&wl->embed->lock);
++        void (*cb)(void *, bool) = wl->embed->callbacks.on_color_refused;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++        if (cb)
++            cb(ud, false);
++    }
+ }
+ 
+ static void image_description_ready(void *data, struct wp_image_description_v1 *image_description,
+@@ -2239,6 +2275,27 @@
+ 
+     MP_VERBOSE(wl, "Preferred surface feedback received:\n");
+     log_color_space(wl->log, wd);
++    if (wl->embedded && wl->embed) {
++        mpv_wayland_display_color dc = {
++            .reference      = wd->ref_luma,
++            .maximum        = wd->max_luma,
++            .target_minimum = wd->csp.hdr.min_luma,
++            .target_maximum = wd->csp.hdr.max_luma,
++            .has_gamut      = pl_primaries_valid(&wd->csp.hdr.prim),
++            .gamut = {
++                {wd->csp.hdr.prim.red.x,   wd->csp.hdr.prim.red.y},
++                {wd->csp.hdr.prim.green.x, wd->csp.hdr.prim.green.y},
++                {wd->csp.hdr.prim.blue.x,  wd->csp.hdr.prim.blue.y},
++                {wd->csp.hdr.prim.white.x, wd->csp.hdr.prim.white.y},
++            },
++        };
++        mp_mutex_lock(&wl->embed->lock);
++        void (*cb)(void *, const mpv_wayland_display_color *) = wl->embed->callbacks.on_display_color;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++        if (cb)
++            cb(ud, &dc);
++    }
+     if (!wd->csp.primaries) {
+         wd->csp.primaries = get_best_supported_prim_container(wl->primaries_map, &wd->raw_prim);
+         MP_VERBOSE(wl, "Setting best primary container from raw primaries: %s\n",
+@@ -2609,7 +2666,17 @@
+         }
+     }
+ 
+-    int64_t swap = feedback_swap(fback_pool, fback);
++    int64_t swap = 0;
++    bool from_player = false;
++    bool repeat = false;
++    for (int i = 0; i < fback_pool->len; ++i) {
++        if (fback_pool->fback[i] == fback) {
++            swap = fback_pool->swap[i];
++            from_player = fback_pool->from_player ? fback_pool->from_player[i] : true;
++            repeat = fback_pool->repeat ? fback_pool->repeat[i] : false;
++            break;
++        }
++    }
+     if (fback)
+         remove_feedback(fback_pool, fback);
+ 
+@@ -2626,15 +2693,41 @@
+     int64_t msc = (uint64_t) seq_lo + ((uint64_t) seq_hi << 32);
+     present_sync_update_values(wl->present, mp_time_ns_from_clock(wl->present_clock_id, ust), msc,
+                                refresh, swap, kind);
++    if (wl->embedded && wl->embed) {
++        mp_mutex_lock(&wl->embed->lock);
++        void (*cb)(void *, int64_t, int64_t, bool, bool, bool, bool) = wl->embed->callbacks.on_present;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++        if (cb)
++            cb(ud, ust, refresh, from_player, repeat, current_zero_copy, false);
++    }
+ }
+ 
+ static void feedback_discarded(void *data, struct wp_presentation_feedback *fback)
+ {
+     struct vo_wayland_feedback_pool *fback_pool = data;
++    struct vo_wayland_state *wl = fback_pool->wl;
++    bool from_player = false;
++    bool repeat = false;
++    for (int i = 0; i < fback_pool->len; ++i) {
++        if (fback_pool->fback[i] == fback) {
++            from_player = fback_pool->from_player ? fback_pool->from_player[i] : false;
++            repeat = fback_pool->repeat ? fback_pool->repeat[i] : false;
++            break;
++        }
++    }
+     fback_pool->last_zero_copy = -1;
+     fback_pool->last_refresh_kind = -1;
+     if (fback)
+         remove_feedback(fback_pool, fback);
++    if (wl->embedded && wl->embed) {
++        mp_mutex_lock(&wl->embed->lock);
++        void (*cb)(void *, int64_t, int64_t, bool, bool, bool, bool) = wl->embed->callbacks.on_present;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++        if (cb)
++            cb(ud, 0, 0, from_player, repeat, false, true);
++    }
+ }
+ 
+ static const struct wp_presentation_feedback_listener feedback_listener = {
+@@ -2814,18 +2907,25 @@
+         ver = MPMIN(ver, 6); /* Cap at 6 in case new events are added later. */
+         wl->compositor = wl_registry_bind(reg, id, &wl_compositor_interface, ver);
+         wl->surface = wl_compositor_create_surface(wl->compositor);
+-        wl->video_surface = wl_compositor_create_surface(wl->compositor);
+-        wl->osd_surface = wl_compositor_create_surface(wl->compositor);
+-        wl->callback_surface = !strcmp(wl->vo->driver->name, "dmabuf-wayland") ?
+-                               wl->video_surface : wl->surface;
+-
+-        /* never accept input events on anything besides the main surface */
+-        struct wl_region *region = wl_compositor_create_region(wl->compositor);
+-        wl_surface_set_input_region(wl->osd_surface, region);
+-        wl_surface_set_input_region(wl->video_surface, region);
+-        wl_region_destroy(region);
++        if (wl->embedded) {
++            wl->callback_surface = wl->surface;
++            struct wl_region *region = wl_compositor_create_region(wl->compositor);
++            wl_surface_set_input_region(wl->surface, region);
++            wl_region_destroy(region);
++        } else {
++            wl->video_surface = wl_compositor_create_surface(wl->compositor);
++            wl->osd_surface = wl_compositor_create_surface(wl->compositor);
++            wl->callback_surface = !strcmp(wl->vo->driver->name, "dmabuf-wayland") ?
++                                   wl->video_surface : wl->surface;
++
++            /* never accept input events on anything besides the main surface */
++            struct wl_region *region = wl_compositor_create_region(wl->compositor);
++            wl_surface_set_input_region(wl->osd_surface, region);
++            wl_surface_set_input_region(wl->video_surface, region);
++            wl_region_destroy(region);
+ 
+-        wl->cursor_surface = wl_compositor_create_surface(wl->compositor);
++            wl->cursor_surface = wl_compositor_create_surface(wl->compositor);
++        }
+         wl_surface_add_listener(wl->surface, &surface_listener, wl);
+     }
+ 
+@@ -2846,7 +2946,7 @@
+         wl->viewporter = wl_registry_bind(reg, id, &wp_viewporter_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, wl_data_device_manager_interface.name) && (ver >= 3) && found++) {
++    if (!wl->embedded && !strcmp(interface, wl_data_device_manager_interface.name) && (ver >= 3) && found++) {
+         ver = 3;
+         wl->devman = wl_registry_bind(reg, id, &wl_data_device_manager_interface, ver);
+     }
+@@ -2867,7 +2967,7 @@
+         wl_list_insert(&wl->output_list, &output->link);
+     }
+ 
+-    if (!strcmp(interface, wl_seat_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, wl_seat_interface.name) && found++) {
+         if (ver < 5)
+             MP_WARN(wl, "Scrolling won't work because the compositor doesn't "
+                         "support version 5 of wl_seat protocol!\n");
+@@ -2931,12 +3031,12 @@
+         wl->has_fifo = true;
+     }
+ 
+-    if (!strcmp(interface, wp_fractional_scale_manager_v1_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, wp_fractional_scale_manager_v1_interface.name) && found++) {
+         ver = 1;
+         wl->fractional_scale_manager = wl_registry_bind(reg, id, &wp_fractional_scale_manager_v1_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, wp_cursor_shape_manager_v1_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, wp_cursor_shape_manager_v1_interface.name) && found++) {
+         ver = MPMIN(ver, 2);
+         wl->cursor_shape_manager = wl_registry_bind(reg, id, &wp_cursor_shape_manager_v1_interface, ver);
+     }
+@@ -2947,7 +3047,7 @@
+         wp_presentation_add_listener(wl->presentation, &presentation_listener, wl);
+     }
+ 
+-    if (!strcmp(interface, xdg_wm_base_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, xdg_wm_base_interface.name) && found++) {
+         ver = MPMIN(ver, 7);
+         wl->wm_base = wl_registry_bind(reg, id, &xdg_wm_base_interface, ver);
+         xdg_wm_base_add_listener(wl->wm_base, &xdg_wm_base_listener, wl);
+@@ -2965,33 +3065,33 @@
+     }
+ #endif
+ 
+-    if (!strcmp(interface, xdg_activation_v1_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, xdg_activation_v1_interface.name) && found++) {
+         ver = 1;
+         wl->xdg_activation = wl_registry_bind(reg, id, &xdg_activation_v1_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, zxdg_decoration_manager_v1_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, zxdg_decoration_manager_v1_interface.name) && found++) {
+         ver = 1;
+         wl->xdg_decoration_manager = wl_registry_bind(reg, id, &zxdg_decoration_manager_v1_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, zwp_idle_inhibit_manager_v1_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, zwp_idle_inhibit_manager_v1_interface.name) && found++) {
+         ver = 1;
+         wl->idle_inhibit_manager = wl_registry_bind(reg, id, &zwp_idle_inhibit_manager_v1_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, zwp_text_input_manager_v3_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, zwp_text_input_manager_v3_interface.name) && found++) {
+         ver = 1;
+         wl->text_input_manager = wl_registry_bind(reg, id, &zwp_text_input_manager_v3_interface, ver);
+     }
+ 
+-    if (!strcmp(interface, zwp_tablet_manager_v2_interface.name) && found++) {
++    if (!wl->embedded && !strcmp(interface, zwp_tablet_manager_v2_interface.name) && found++) {
+         ver = 1;
+         wl->wp_tablet_manager = wl_registry_bind(reg, id, &zwp_tablet_manager_v2_interface, ver);
+     }
+ 
+ #if HAVE_WAYLAND_PROTOCOLS_1_48
+-    if (wl->session_file &&
++    if (!wl->embedded && wl->session_file &&
+         !strcmp(interface, xdg_session_manager_v1_interface.name) &&
+         found++)
+     {
+@@ -3048,33 +3148,95 @@
+ };
+ 
+ /* Static functions */
++static int wayland_roundtrip(struct vo_wayland_state *wl)
++{
++    return wl->queue ? wl_display_roundtrip_queue(wl->display, wl->queue)
++                     : wl_display_roundtrip(wl->display);
++}
++
++static int wayland_dispatch_pending(struct vo_wayland_state *wl)
++{
++    return wl->queue ? wl_display_dispatch_queue_pending(wl->display, wl->queue)
++                     : wl_display_dispatch_pending(wl->display);
++}
++
++static void apply_embedded_geometry(struct vo_wayland_state *wl)
++{
++    if (!wl->embedded || !wl->embed)
++        return;
++
++    mp_mutex_lock(&wl->embed->lock);
++    wl->embed_logical_w = wl->embed->logical_w;
++    wl->embed_logical_h = wl->embed->logical_h;
++    wl->embed_pixel_w = wl->embed->pixel_w;
++    wl->embed_pixel_h = wl->embed->pixel_h;
++    wl->embed_fullscreen = wl->embed->fullscreen;
++    wl->embed_corner_radius = wl->embed->corner_radius;
++    wl->embed->geometry_dirty = false;
++    mp_mutex_unlock(&wl->embed->lock);
++
++    int lw = wl->embed_logical_w > 0 ? wl->embed_logical_w : 16;
++    int lh = wl->embed_logical_h > 0 ? wl->embed_logical_h : 16;
++    int pw = wl->embed_pixel_w > 0 ? wl->embed_pixel_w : lw;
++    int ph = wl->embed_pixel_h > 0 ? wl->embed_pixel_h : lh;
++
++    if (wl->embed_fullscreen && wl->current_output &&
++        wl->current_output->mode_width > 0 && wl->current_output->mode_height > 0)
++    {
++        pw = wl->current_output->mode_width;
++        ph = wl->current_output->mode_height;
++        if (wl->current_output->transform % 2)
++            MPSWAP(int, pw, ph);
++    }
++
++    wl->old_geometry = wl->geometry;
++    wl->geometry = (struct mp_rect){0, 0, pw, ph};
++    wl->window_size = wl->geometry;
++    wl->surface_local = (struct mp_rect){0, 0, lw, lh};
++    wl->scaling_factor = (double)pw / (double)lw;
++    wl->scaling = lround(wl->scaling_factor * WAYLAND_SCALE_FACTOR);
++}
++
++static void notify_embedded_output(struct vo_wayland_state *wl)
++{
++    if (!wl->embedded || !wl->embed || !wl->current_output)
++        return;
++    const char *name = wl->current_output->name ? wl->current_output->name : "";
++    double rate = wl->current_output->refresh_rate;
++    mp_mutex_lock(&wl->embed->lock);
++    void (*cb)(void *, const char *, double) = wl->embed->callbacks.on_output;
++    void *ud = wl->embed->userdata;
++    mp_mutex_unlock(&wl->embed->lock);
++    if (cb)
++        cb(ud, name, rate);
++}
++
+ static void add_feedback(struct vo_wayland_feedback_pool *fback_pool,
+-                         struct wp_presentation_feedback *fback, int64_t swap)
++                         struct wp_presentation_feedback *fback, int64_t swap,
++                         bool from_player, bool repeat)
+ {
+     for (int i = 0; i < fback_pool->len; ++i) {
+         if (!fback_pool->fback[i]) {
+             fback_pool->fback[i] = fback;
+             fback_pool->swap[i] = swap;
++            if (fback_pool->from_player)
++                fback_pool->from_player[i] = from_player;
++            if (fback_pool->repeat)
++                fback_pool->repeat[i] = repeat;
+             break;
+         } else if (i == fback_pool->len - 1) {
+             // Shouldn't happen in practice.
+             wp_presentation_feedback_destroy(fback_pool->fback[i]);
+             fback_pool->fback[i] = fback;
+             fback_pool->swap[i] = swap;
++            if (fback_pool->from_player)
++                fback_pool->from_player[i] = from_player;
++            if (fback_pool->repeat)
++                fback_pool->repeat[i] = repeat;
+         }
+     }
+ }
+ 
+-static int64_t feedback_swap(struct vo_wayland_feedback_pool *fback_pool,
+-                             struct wp_presentation_feedback *fback)
+-{
+-    for (int i = 0; i < fback_pool->len; ++i) {
+-        if (fback_pool->fback[i] == fback)
+-            return fback_pool->swap[i];
+-    }
+-    return 0;
+-}
+-
+ static void apply_keepaspect(struct vo_wayland_state *wl, int *width, int *height)
+ {
+     if (!wl->opts->keepaspect)
+@@ -3279,6 +3441,13 @@
+ static bool create_viewports(struct vo_wayland_state *wl)
+ {
+     wl->viewport = wp_viewporter_get_viewport(wl->viewporter, wl->surface);
++    if (wl->embedded) {
++        if (!wl->viewport) {
++            MP_ERR(wl, "failed to create viewport interface!\n");
++            return false;
++        }
++        return true;
++    }
+     wl->cursor_viewport = wp_viewporter_get_viewport(wl->viewporter, wl->cursor_surface);
+     wl->osd_viewport = wp_viewporter_get_viewport(wl->viewporter, wl->osd_surface);
+     wl->video_viewport = wp_viewporter_get_viewport(wl->viewporter, wl->video_surface);
+@@ -3370,12 +3539,17 @@
+     wd->wl = wl;
+ 
+     struct wp_image_description_v1 *image_description =
+-        wp_color_management_surface_feedback_v1_get_preferred(wl->color_surface_feedback);
++        (wl->embedded && wl->supports_parametric)
++            ? wp_color_management_surface_feedback_v1_get_preferred_parametric(wl->color_surface_feedback)
++            : wp_color_management_surface_feedback_v1_get_preferred(wl->color_surface_feedback);
++    struct wl_event_queue *image_description_info_queue =
++        wl_display_create_queue_with_name(wl->display, "image description info queue");
++    struct wp_image_description_v1 *desc_wrapper = wl_proxy_create_wrapper(image_description);
++    wl_proxy_set_queue((struct wl_proxy *)desc_wrapper, image_description_info_queue);
+     struct wp_image_description_info_v1 *description_info =
+-        wp_image_description_v1_get_information(image_description);
+-    struct wl_event_queue *image_description_info_queue = wl_display_create_queue_with_name(wl->display, "image description info queue");
++        wp_image_description_v1_get_information(desc_wrapper);
++    wl_proxy_wrapper_destroy(desc_wrapper);
+     wl->image_description_info_done = false;
+-    wl_proxy_set_queue((struct wl_proxy *)description_info, image_description_info_queue);
+     wp_image_description_info_v1_add_listener(description_info, &image_description_info_listener, wd);
+     while (wl_display_dispatch_queue(wl->display, image_description_info_queue) > 0)
+         if (wl->image_description_info_done)
+@@ -3710,31 +3884,47 @@
+     struct wp_image_description_v1 *image_description;
+     // scRGB has dedicated creator, and not using the generic one.
+     if (color->transfer == PL_COLOR_TRC_SCRGB && wl->supports_scrgb) {
+-        image_description = wp_color_manager_v1_create_windows_scrgb(wl->color_manager);
++        struct wp_color_manager_v1 *cm_wrapper = wl_proxy_create_wrapper(wl->color_manager);
++        wl_proxy_set_queue((struct wl_proxy *)cm_wrapper, wl->color_queue);
++        image_description = wp_color_manager_v1_create_windows_scrgb(cm_wrapper);
++        wl_proxy_wrapper_destroy(cm_wrapper);
+         cm_dispatch_color_queue(wl, image_description);
+         return;
+     }
+ 
+-    int primaries = wl->primaries_map[color->primaries];
+-    int transfer = wl->transfer_map[color->transfer];
++    bool force_sdr_gamma22 = false;
++    if (wl->embedded && wl->embed && !pl_color_transfer_is_hdr(color->transfer)) {
++        mp_mutex_lock(&wl->embed->lock);
++        force_sdr_gamma22 = wl->embed->sdr_as_gamma22;
++        mp_mutex_unlock(&wl->embed->lock);
++    }
++
++    enum pl_color_primaries tag_prim = force_sdr_gamma22 ? PL_COLOR_PRIM_BT_709 : color->primaries;
++    enum pl_color_transfer tag_trc = force_sdr_gamma22 ? PL_COLOR_TRC_GAMMA22 : color->transfer;
++
++    int primaries = wl->primaries_map[tag_prim];
++    int transfer = wl->transfer_map[tag_trc];
+     if (!primaries || !transfer) {
+         if (!primaries)
+             MP_VERBOSE(wl, "Compositor does not support color primary: %s\n",
+-                       m_opt_choice_str(pl_csp_prim_names, color->primaries));
++                       m_opt_choice_str(pl_csp_prim_names, tag_prim));
+         if (!transfer)
+             MP_VERBOSE(wl, "Compositor does not support transfer function: %s\n",
+-                       m_opt_choice_str(pl_csp_trc_names, color->transfer));
++                       m_opt_choice_str(pl_csp_trc_names, tag_trc));
+         wp_color_management_surface_v1_unset_image_description(wl->color_surface);
+         goto nosupport;
+     }
+ 
+     MP_VERBOSE(wl, "Generating image creator params:\n");
+     MP_VERBOSE(wl, "primaries: %s, transfer: %s\n",
+-               m_opt_choice_str(pl_csp_prim_names, color->primaries),
+-               m_opt_choice_str(pl_csp_trc_names, color->transfer));
++               m_opt_choice_str(pl_csp_prim_names, tag_prim),
++               m_opt_choice_str(pl_csp_trc_names, tag_trc));
+ 
++    struct wp_color_manager_v1 *cm_wrapper = wl_proxy_create_wrapper(wl->color_manager);
++    wl_proxy_set_queue((struct wl_proxy *)cm_wrapper, wl->color_queue);
+     struct wp_image_description_creator_params_v1 *image_creator_params =
+-        wp_color_manager_v1_create_parametric_creator(wl->color_manager);
++        wp_color_manager_v1_create_parametric_creator(cm_wrapper);
++    wl_proxy_wrapper_destroy(cm_wrapper);
+     wp_image_description_creator_params_v1_set_primaries_named(image_creator_params, primaries);
+     wp_image_description_creator_params_v1_set_tf_named(image_creator_params, transfer);
+ 
+@@ -4203,8 +4393,10 @@
+         {.fd = wl->wakeup_pipe[0], .events = POLLIN },
+     };
+ 
+-    while (wl_display_prepare_read(wl->display) != 0) {
+-        if (wl_display_dispatch_pending(wl->display) < 0) {
++    while ((wl->queue ? wl_display_prepare_read_queue(wl->display, wl->queue)
++                      : wl_display_prepare_read(wl->display)) != 0)
++    {
++        if (wayland_dispatch_pending(wl) < 0) {
+             display_error(wl);
+             return;
+         }
+@@ -4225,7 +4417,7 @@
+     if (fds[1].revents & POLLIN)
+         mp_flush_wakeup_pipe(wl->wakeup_pipe[0]);
+ 
+-    wl_display_dispatch_pending(wl->display);
++    wayland_dispatch_pending(wl);
+ }
+ 
+ static void xdg_activate(struct vo_wayland_state *wl)
+@@ -4270,7 +4462,8 @@
+     wl->use_present = wl->present_clock && wl->opts->wl_present;
+     if (render && wl->use_present) {
+         struct wp_presentation_feedback *fback = wp_presentation_feedback(wl->presentation, wl->callback_surface);
+-        add_feedback(wl->fback_pool, fback, wl->present->swaps + 1);
++        add_feedback(wl->fback_pool, fback, wl->present->swaps + 1,
++                     wl->next_frame_from_player, wl->next_frame_repeat);
+         wp_presentation_feedback_add_listener(fback, &feedback_listener, wl->fback_pool);
+     }
+     return render;
+@@ -4286,11 +4479,23 @@
+ {
+     struct vo_wayland_state *wl = vo->wl;
+     struct mp_vo_opts *opts = wl->opts;
+-    wl_display_dispatch_pending(wl->display);
++    wayland_dispatch_pending(wl);
+ 
+     switch (request) {
+     case VOCTRL_CHECK_EVENTS: {
+         wayland_dispatch_events(wl, 1, 0);
++        if (wl->embedded && wl->embed) {
++            mp_mutex_lock(&wl->embed->lock);
++            bool dirty = wl->embed->geometry_dirty;
++            bool cap = wl->embed->capture_pending;
++            mp_mutex_unlock(&wl->embed->lock);
++            if (dirty) {
++                apply_embedded_geometry(wl);
++                wl->pending_vo_events |= VO_EVENT_RESIZE;
++            }
++            if (cap)
++                wl->pending_vo_events |= VO_EVENT_EXPOSE;
++        }
+         struct vo_wayland_seat *seat;
+         wl_list_for_each(seat, &wl->seat_list, link) {
+             check_fd(wl, seat->dnd_offer, true);
+@@ -4309,6 +4514,10 @@
+     case VOCTRL_VO_OPTS_CHANGED: {
+         void *opt;
+         while (m_config_cache_get_next_changed(wl->opts_cache, &opt)) {
++            if (opt == &opts->wl_content_type)
++                set_content_type(wl);
++            if (wl->embedded)
++                continue;
+             if (opt == &opts->appid)
+                 update_app_id(wl);
+             if (opt == &opts->border)
+@@ -4331,8 +4540,6 @@
+                                              &wl->opts->border);
+                 }
+             }
+-            if (opt == &opts->wl_content_type)
+-                set_content_type(wl);
+             if (opt == &opts->cursor_passthrough)
+                 set_input_region(wl, opts->cursor_passthrough);
+             if (opt == &opts->input_ime)
+@@ -4383,6 +4590,8 @@
+         return VO_TRUE;
+     }
+     case VOCTRL_SET_UNFS_WINDOW_SIZE: {
++        if (wl->embedded)
++            return VO_NOTIMPL;
+         int *s = arg;
+         wl->window_size.x0 = 0;
+         wl->window_size.y0 = 0;
+@@ -4435,17 +4644,29 @@
+         return VO_TRUE;
+     }
+     case VOCTRL_BEGIN_DRAGGING:
++        if (wl->embedded)
++            return VO_NOTIMPL;
+         begin_dragging(wl);
+         return VO_TRUE;
+     case VOCTRL_UPDATE_WINDOW_TITLE:
++        if (wl->embedded)
++            return VO_TRUE;
+         return update_window_title(wl, (const char *)arg);
+     case VOCTRL_SET_CURSOR_VISIBILITY:
++        if (wl->embedded)
++            return VO_TRUE;
+         return set_cursor_visibility_all_seats(wl, *(bool *)arg);
+     case VOCTRL_KILL_SCREENSAVER:
++        if (wl->embedded)
++            return VO_TRUE;
+         return set_screensaver_inhibitor(wl, true);
+     case VOCTRL_RESTORE_SCREENSAVER:
++        if (wl->embedded)
++            return VO_TRUE;
+         return set_screensaver_inhibitor(wl, false);
+     case VOCTRL_GET_CLIPBOARD: {
++        if (wl->embedded)
++            return VO_NOTAVAIL;
+         struct voctrl_clipboard *vc = arg;
+         // TODO: add primary selection support
+         if (vc->params.target != CLIPBOARD_TARGET_CLIPBOARD || vc->params.type != CLIPBOARD_DATA_TEXT)
+@@ -4455,6 +4676,8 @@
+         return VO_TRUE;
+     }
+     case VOCTRL_SET_CLIPBOARD: {
++        if (wl->embedded)
++            return VO_NOTIMPL;
+         struct voctrl_clipboard *vc = arg;
+         // TODO: add primary selection support
+         if (vc->params.target != CLIPBOARD_TARGET_CLIPBOARD || vc->params.type != CLIPBOARD_DATA_TEXT)
+@@ -4519,6 +4742,12 @@
+ 
+ void vo_wayland_handle_scale(struct vo_wayland_state *wl)
+ {
++    if (wl->embedded) {
++        wp_viewport_set_destination(wl->viewport,
++                                    MPMAX(1, wl->embed_logical_w),
++                                    MPMAX(1, wl->embed_logical_h));
++        return;
++    }
+     int width = mp_rect_w(wl->surface_local);
+     int height = mp_rect_h(wl->surface_local);
+     int buffer_width = mp_rect_w(wl->geometry);
+@@ -4551,7 +4780,17 @@
+ 
+ bool vo_wayland_init(struct vo *vo)
+ {
+-    if (vo->probing && !getenv("WAYLAND_DISPLAY") && !getenv("WAYLAND_SOCKET")) {
++    struct mp_wayland_embed *embed = vo->global ? vo->global->wayland_embed : NULL;
++    struct wl_display *ext_display = NULL;
++    struct wl_surface *ext_parent = NULL;
++    if (embed) {
++        mp_mutex_lock(&embed->lock);
++        ext_display = embed->display;
++        ext_parent = embed->parent;
++        mp_mutex_unlock(&embed->lock);
++    }
++
++    if (!ext_display && vo->probing && !getenv("WAYLAND_DISPLAY") && !getenv("WAYLAND_SOCKET")) {
+         MP_VERBOSE(vo, "Skipping Wayland because neither WAYLAND_DISPLAY or "
+             "WAYLAND_SOCKET is set\n");
+         goto err;
+@@ -4574,6 +4813,8 @@
+         .cursor_visible = true,
+         .opts_cache = m_config_cache_alloc(wl, vo->global, &vo_sub_opts),
+         .preferred_csp = pl_color_space_srgb,
++        .embedded = ext_display && ext_parent,
++        .embed = (ext_display && ext_parent) ? embed : NULL,
+     };
+     wl->opts = wl->opts_cache->opts;
+ 
+@@ -4581,26 +4822,41 @@
+     wl_list_init(&wl->seat_list);
+     wl_list_init(&wl->tranche_list);
+ 
+-    wl->display = wl_display_connect(NULL);
+-    if (!wl->display) {
+-        MP_MSG(wl, vo->probing ? MSGL_V : MSGL_FATAL,
+-               "Couldn't connect to Wayland display: %s\n", strerror(errno));
+-        goto err;
+-    }
++    if (wl->embedded) {
++        wl->display = ext_display;
++        wl->queue = wl_display_create_queue_with_name(wl->display, "mpv wayland");
++        if (!wl->queue) {
++            MP_FATAL(wl, "Couldn't create Wayland event queue\n");
++            goto err;
++        }
++        wl->display_wrapper = wl_proxy_create_wrapper(wl->display);
++        if (!wl->display_wrapper) {
++            MP_FATAL(wl, "Couldn't create Wayland display wrapper\n");
++            goto err;
++        }
++        wl_proxy_set_queue((struct wl_proxy *)wl->display_wrapper, wl->queue);
++    } else {
++        wl->display = wl_display_connect(NULL);
++        if (!wl->display) {
++            MP_MSG(wl, vo->probing ? MSGL_V : MSGL_FATAL,
++                   "Couldn't connect to Wayland display: %s\n", strerror(errno));
++            goto err;
++        }
+ 
+-    if (!create_input(wl))
+-        goto err;
++        if (!create_input(wl))
++            goto err;
+ 
+ #if HAVE_WAYLAND_PROTOCOLS_1_48
+-    if (wl->opts->wayland_session && *wl->opts->wayland_session)
+-        wl->session_file = session_file(wl, wl->opts->wayland_session, vo);
++        if (wl->opts->wayland_session && *wl->opts->wayland_session)
++            wl->session_file = session_file(wl, wl->opts->wayland_session, vo);
+ #endif
++    }
+ 
+-    wl->registry = wl_display_get_registry(wl->display);
++    wl->registry = wl_display_get_registry(wl->display_wrapper ? wl->display_wrapper : wl->display);
+     wl_registry_add_listener(wl->registry, &registry_listener, wl);
+ 
+     /* Do a roundtrip to run the registry */
+-    wl_display_roundtrip(wl->display);
++    wayland_roundtrip(wl);
+ 
+     if (!wl->surface) {
+         MP_FATAL(wl, "Compositor doesn't support %s (ver. 4)\n",
+@@ -4608,7 +4864,13 @@
+         goto err;
+     }
+ 
+-    if (!wl->wm_base) {
++    if (wl->embedded) {
++        if (!wl->subcompositor) {
++            MP_FATAL(wl, "Compositor doesn't support %s\n",
++                     wl_subcompositor_interface.name);
++            goto err;
++        }
++    } else if (!wl->wm_base) {
+         MP_FATAL(wl, "Compositor doesn't support the required %s protocol!\n",
+                  xdg_wm_base_interface.name);
+         goto err;
+@@ -4630,20 +4892,31 @@
+     if (!create_viewports(wl))
+         goto err;
+ 
+-    if (!create_xdg_surface(wl))
+-        goto err;
+-
+-    if (wl->xdg_activation) {
+-        xdg_activate(wl);
++    if (wl->embedded) {
++        wl->parent_subsurface =
++            wl_subcompositor_get_subsurface(wl->subcompositor, wl->surface, ext_parent);
++        if (!wl->parent_subsurface) {
++            MP_FATAL(wl, "Failed to create embedded wl_subsurface!\n");
++            goto err;
++        }
++        wl_subsurface_set_position(wl->parent_subsurface, 0, 0);
++        wl_subsurface_set_desync(wl->parent_subsurface);
+     } else {
+-        MP_VERBOSE(wl, "Compositor doesn't support the %s protocol!\n",
+-            xdg_activation_v1_interface.name);
+-    }
++        if (!create_xdg_surface(wl))
++            goto err;
++
++        if (wl->xdg_activation) {
++            xdg_activate(wl);
++        } else {
++            MP_VERBOSE(wl, "Compositor doesn't support the %s protocol!\n",
++                xdg_activation_v1_interface.name);
++        }
+ 
+-    if (wl->subcompositor) {
+-        wl->osd_subsurface = wl_subcompositor_get_subsurface(wl->subcompositor, wl->osd_surface, wl->video_surface);
+-        wl->video_subsurface = wl_subcompositor_get_subsurface(wl->subcompositor, wl->video_surface, wl->surface);
+-        wl_subsurface_place_above(wl->video_subsurface, wl->surface);
++        if (wl->subcompositor) {
++            wl->osd_subsurface = wl_subcompositor_get_subsurface(wl->subcompositor, wl->osd_surface, wl->video_surface);
++            wl->video_subsurface = wl_subcompositor_get_subsurface(wl->subcompositor, wl->video_surface, wl->surface);
++            wl_subsurface_place_above(wl->video_subsurface, wl->surface);
++        }
+     }
+ 
+ #if HAVE_WAYLAND_PROTOCOLS_1_41
+@@ -4711,6 +4984,8 @@
+         wl->fback_pool->fback = talloc_zero_array(wl->fback_pool, struct wp_presentation_feedback *,
+                                                   wl->fback_pool->len);
+         wl->fback_pool->swap = talloc_zero_array(wl->fback_pool, int64_t, wl->fback_pool->len);
++        wl->fback_pool->from_player = talloc_zero_array(wl->fback_pool, bool, wl->fback_pool->len);
++        wl->fback_pool->repeat = talloc_zero_array(wl->fback_pool, bool, wl->fback_pool->len);
+         wl->present = mp_present_initialize(wl);
+     } else {
+         MP_VERBOSE(wl, "Compositor doesn't support the %s protocol!\n",
+@@ -4761,9 +5036,32 @@
+ 
+     wl->display_fd = wl_display_get_fd(wl->display);
+ 
+-    update_app_id(wl);
++    if (!wl->embedded)
++        update_app_id(wl);
+     mp_make_wakeup_pipe(wl->wakeup_pipe);
+ 
++    if (wl->embedded) {
++        mp_mutex_lock(&wl->embed->lock);
++        wl->embed->parent_subsurface = wl->parent_subsurface;
++        wl->embed->wakeup_fd = wl->wakeup_pipe[1];
++        if (wl->embed->below_sibling)
++            wl_subsurface_place_below(wl->parent_subsurface, wl->embed->below_sibling);
++        void (*on_ready)(void *) = wl->embed->callbacks.on_surface_ready;
++        void *ud = wl->embed->userdata;
++        mp_mutex_unlock(&wl->embed->lock);
++
++        apply_embedded_geometry(wl);
++        wl->surface_configured = true;
++        wl->toplevel_configured = true;
++        wl->frame_callback = wl_surface_frame(wl->callback_surface);
++        wl_callback_add_listener(wl->frame_callback, &frame_listener, wl);
++        wl_surface_commit(wl->surface);
++        wl_display_flush(wl->display);
++        if (on_ready)
++            on_ready(ud);
++        return true;
++    }
++
+     wl->frame_callback = wl_surface_frame(wl->callback_surface);
+     wl_callback_add_listener(wl->frame_callback, &frame_listener, wl);
+ 
+@@ -4792,6 +5090,17 @@
+ 
+     MP_VERBOSE(wl, "Reconfiguring!\n");
+ 
++    if (wl->embedded) {
++        if (!wl->current_output)
++            wl->current_output = find_output(wl);
++        apply_embedded_geometry(wl);
++        notify_embedded_output(wl);
++        wl->geometry_configured = true;
++        wl->override_surface_local = false;
++        wl->pending_vo_events |= VO_EVENT_RESIZE;
++        return true;
++    }
++
+     if (!wl->current_output) {
+         wl->current_output = find_output(wl);
+         if (!wl->current_output)
+@@ -4833,6 +5142,25 @@
+ 
+ void vo_wayland_set_opaque_region(struct vo_wayland_state *wl, bool alpha)
+ {
++    if (wl->embedded) {
++        const int32_t width = MPMAX(1, wl->embed_logical_w);
++        const int32_t height = MPMAX(1, wl->embed_logical_h);
++        const int32_t r = wl->embed_corner_radius;
++        if (!alpha) {
++            struct wl_region *region = wl_compositor_create_region(wl->compositor);
++            if (r > 0 && width > 2 * r && height > 2 * r) {
++                wl_region_add(region, r, 0, width - 2 * r, height);
++                wl_region_add(region, 0, r, width, height - 2 * r);
++            } else if (r == 0) {
++                wl_region_add(region, 0, 0, width, height);
++            }
++            wl_surface_set_opaque_region(wl->surface, region);
++            wl_region_destroy(region);
++        } else {
++            wl_surface_set_opaque_region(wl->surface, NULL);
++        }
++        return;
++    }
+     const int32_t width = lrint(mp_rect_w(wl->geometry) / wl->scaling_factor);
+     const int32_t height = lrint(mp_rect_h(wl->geometry) / wl->scaling_factor);
+     if (!alpha) {
+@@ -4851,11 +5179,18 @@
+     if (!wl)
+         return;
+ 
++    if (wl->embedded && wl->embed) {
++        mp_mutex_lock(&wl->embed->lock);
++        wl->embed->parent_subsurface = NULL;
++        wl->embed->wakeup_fd = -1;
++        mp_mutex_unlock(&wl->embed->lock);
++    }
++
+     mp_input_put_key(wl->vo->input_ctx, MP_INPUT_RELEASE_ALL);
+ 
+     // Ensure that any in-flight vo_wayland_preferred_description_info get deallocated.
+     if (wl->display)
+-        wl_display_roundtrip(wl->display);
++        wayland_roundtrip(wl);
+ 
+     if (wl->compositor)
+         wl_compositor_destroy(wl->compositor);
+@@ -4962,6 +5297,9 @@
+     if (wl->single_pixel_manager)
+         wp_single_pixel_buffer_manager_v1_destroy(wl->single_pixel_manager);
+ 
++    if (wl->parent_subsurface)
++        wl_subsurface_destroy(wl->parent_subsurface);
++
+     if (wl->surface)
+         wl_surface_destroy(wl->surface);
+ 
+@@ -5017,14 +5355,21 @@
+         xdg_session_v1_destroy(wl->xdg_session);
+ #endif
+ 
+-    if (wl->display)
++    if (wl->display_wrapper)
++        wl_proxy_wrapper_destroy(wl->display_wrapper);
++
++    if (wl->queue)
++        wl_event_queue_destroy(wl->queue);
++
++    if (wl->display && !wl->embedded)
+         wl_display_disconnect(wl->display);
+ 
+     if (wl->compositor_format_size)
+         munmap(wl->compositor_format_map, wl->compositor_format_size);
+ 
+     for (int n = 0; n < 2; n++)
+-        close(wl->wakeup_pipe[n]);
++        if (wl->wakeup_pipe[n] >= 0)
++            close(wl->wakeup_pipe[n]);
+     talloc_free(wl);
+     vo->wl = NULL;
+ }
+@@ -5067,10 +5412,11 @@
+     /* If the compositor does not have presentation time, we cannot be sure
+      * that this wait is accurate. Do a hacky block with wl_display_roundtrip. */
+     if (!wl->use_present && !wl_display_get_error(wl->display))
+-        wl_display_roundtrip(wl->display);
++        wayland_roundtrip(wl);
+ 
+     /* Only use this heuristic if the compositor doesn't support the suspended state. */
+-    if (wl->frame_wait && xdg_toplevel_get_version(wl->xdg_toplevel) < 6) {
++    if (!wl->embedded && wl->xdg_toplevel && wl->frame_wait &&
++        xdg_toplevel_get_version(wl->xdg_toplevel) < 6) {
+         // Only consider consecutive missed callbacks.
+         if (wl->timeout_count > 1) {
+             wl->hidden = true;
+diff -ruN '--exclude=.git' /src/mpv/video/out/wayland_common.h build/mpv-src/video/out/wayland_common.h
+--- a/video/out/wayland_common.h	2026-12-24 16:58:13.000000000 +0000
++++ b/video/out/wayland_common.h	2026-12-25 13:02:55.864135684 +0000
+@@ -30,6 +30,7 @@
+     (type##_get_version(object) >= (since) ? type##_release : type##_destroy)(object)
+ 
+ struct compositor_format;
++struct mp_wayland_embed;
+ struct vo_wayland_seat;
+ struct vo_wayland_tranche;
+ struct vo_wayland_data_offer;
+@@ -77,6 +78,21 @@
+     struct wl_subsurface    *video_subsurface;
+     struct wl_event_queue   *color_queue;
+ 
++    /* Embedded subsurface mode */
++    bool                     embedded;
++    struct mp_wayland_embed *embed;
++    struct wl_event_queue   *queue;
++    struct wl_display       *display_wrapper;
++    struct wl_subsurface    *parent_subsurface;
++    int                      embed_logical_w;
++    int                      embed_logical_h;
++    int                      embed_pixel_w;
++    int                      embed_pixel_h;
++    int                      embed_corner_radius;
++    bool                     embed_fullscreen;
++    bool                     next_frame_from_player;
++    bool                     next_frame_repeat;
++
+     /* Geometry */
+     struct mp_rect geometry;
+     struct mp_rect window_size;
+diff -ruN '--exclude=.git' /src/mpv/video/out/wayland_embed.c build/mpv-src/video/out/wayland_embed.c
+--- a/video/out/wayland_embed.c	1970-01-01 00:00:00.000000000 +0000
++++ b/video/out/wayland_embed.c	2026-12-25 13:02:55.864505211 +0000
+@@ -0,0 +1,152 @@
++/* Copyright (C) 2026 Merlon Media Player contributors
++ *
++ * This file is part of mpv.
++ *
++ * mpv is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ */
++
++#include <string.h>
++#include <unistd.h>
++
++#include "common/common.h"
++#include "common/global.h"
++#include "mpv/wayland_embed.h"
++#include "player/client.h"
++#include "wayland_embed_internal.h"
++
++static void embed_destructor(void *ptr)
++{
++    struct mp_wayland_embed *embed = ptr;
++    mp_mutex_destroy(&embed->lock);
++}
++
++static struct mp_wayland_embed *get_embed(mpv_handle *ctx, bool create)
++{
++    if (!ctx)
++        return NULL;
++    struct mpv_global *global = mp_client_get_global(ctx);
++    if (!global)
++        return NULL;
++    if (!global->wayland_embed && create) {
++        struct mp_wayland_embed *embed = talloc_zero(global, struct mp_wayland_embed);
++        mp_mutex_init(&embed->lock);
++        embed->wakeup_fd = -1;
++        talloc_set_destructor(embed, embed_destructor);
++        global->wayland_embed = embed;
++    }
++    return global->wayland_embed;
++}
++
++static void wake_embed_locked(struct mp_wayland_embed *embed)
++{
++    if (embed->wakeup_fd >= 0) {
++        char zero = 0;
++        (void)write(embed->wakeup_fd, &zero, 1);
++    }
++}
++
++int mpv_wayland_embed_set(mpv_handle *ctx,
++                          struct wl_display *display,
++                          struct wl_surface *parent,
++                          const mpv_wayland_embed_callbacks *callbacks,
++                          void *userdata)
++{
++    if (!ctx || !display || !parent)
++        return MPV_ERROR_INVALID_PARAMETER;
++
++    struct mp_wayland_embed *embed = get_embed(ctx, true);
++    if (!embed)
++        return MPV_ERROR_NOMEM;
++
++    mp_mutex_lock(&embed->lock);
++    embed->display = display;
++    embed->parent = parent;
++    if (callbacks) {
++        embed->callbacks = *callbacks;
++    } else {
++        memset(&embed->callbacks, 0, sizeof(embed->callbacks));
++    }
++    embed->userdata = userdata;
++    mp_mutex_unlock(&embed->lock);
++    return MPV_ERROR_SUCCESS;
++}
++
++void mpv_wayland_embed_resize(mpv_handle *ctx,
++                              int logical_w, int logical_h,
++                              int pixel_w, int pixel_h,
++                              bool fullscreen, int corner_radius)
++{
++    struct mp_wayland_embed *embed = get_embed(ctx, false);
++    if (!embed)
++        return;
++
++    mp_mutex_lock(&embed->lock);
++    embed->logical_w = logical_w;
++    embed->logical_h = logical_h;
++    embed->pixel_w = pixel_w;
++    embed->pixel_h = pixel_h;
++    embed->fullscreen = fullscreen;
++    embed->corner_radius = corner_radius > 0 ? corner_radius : 0;
++    embed->geometry_dirty = true;
++    wake_embed_locked(embed);
++    mp_mutex_unlock(&embed->lock);
++}
++
++void mpv_wayland_embed_place_below(mpv_handle *ctx, struct wl_surface *sibling)
++{
++    struct mp_wayland_embed *embed = get_embed(ctx, false);
++    if (!embed)
++        return;
++
++    mp_mutex_lock(&embed->lock);
++    embed->below_sibling = sibling;
++    if (embed->parent_subsurface && sibling) {
++        wl_subsurface_place_below(embed->parent_subsurface, sibling);
++        wl_display_flush(embed->display);
++    }
++    mp_mutex_unlock(&embed->lock);
++}
++
++void mpv_wayland_embed_set_sdr_gamma22(mpv_handle *ctx, bool force_gamma22)
++{
++    struct mp_wayland_embed *embed = get_embed(ctx, false);
++    if (!embed)
++        return;
++
++    mp_mutex_lock(&embed->lock);
++    embed->sdr_as_gamma22 = force_gamma22;
++    mp_mutex_unlock(&embed->lock);
++}
++
++void mpv_wayland_embed_capture(mpv_handle *ctx)
++{
++    struct mp_wayland_embed *embed = get_embed(ctx, false);
++    if (!embed)
++        return;
++
++    mp_mutex_lock(&embed->lock);
++    embed->capture_pending = true;
++    wake_embed_locked(embed);
++    mp_mutex_unlock(&embed->lock);
++}
++
++int mpv_wayland_embed_get_info(mpv_handle *ctx,
++                               char *renderer_buf, size_t renderer_size,
++                               int *out_bits)
++{
++    struct mp_wayland_embed *embed = get_embed(ctx, false);
++    if (!embed)
++        return MPV_ERROR_UNINITIALIZED;
++
++    mp_mutex_lock(&embed->lock);
++    if (renderer_buf && renderer_size > 0) {
++        snprintf(renderer_buf, renderer_size, "%s", embed->renderer);
++    }
++    if (out_bits)
++        *out_bits = embed->output_bits;
++    mp_mutex_unlock(&embed->lock);
++    return MPV_ERROR_SUCCESS;
++}
+diff -ruN '--exclude=.git' /src/mpv/video/out/wayland_embed_internal.h build/mpv-src/video/out/wayland_embed_internal.h
+--- a/video/out/wayland_embed_internal.h	1970-01-01 00:00:00.000000000 +0000
++++ b/video/out/wayland_embed_internal.h	2026-12-25 13:02:55.864774432 +0000
+@@ -0,0 +1,47 @@
++/* Copyright (C) 2026 Merlon Media Player contributors
++ *
++ * This file is part of mpv.
++ *
++ * mpv is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ */
++
++#ifndef MPLAYER_WAYLAND_EMBED_INTERNAL_H
++#define MPLAYER_WAYLAND_EMBED_INTERNAL_H
++
++#include <stdbool.h>
++#include <stdint.h>
++#include <wayland-client.h>
++
++#include "mpv/wayland_embed.h"
++#include "osdep/threads.h"
++
++struct mp_wayland_embed {
++    mp_mutex lock;
++    struct wl_display *display;
++    struct wl_surface *parent;
++    struct wl_surface *below_sibling;
++    struct wl_subsurface *parent_subsurface;
++    int wakeup_fd;
++
++    int logical_w;
++    int logical_h;
++    int pixel_w;
++    int pixel_h;
++    bool fullscreen;
++    int corner_radius;
++    bool geometry_dirty;
++
++    bool sdr_as_gamma22;
++    bool capture_pending;
++
++    char renderer[128];
++    int output_bits;
++
++    mpv_wayland_embed_callbacks callbacks;
++    void *userdata;
++};
++
++#endif /* MPLAYER_WAYLAND_EMBED_INTERNAL_H */
