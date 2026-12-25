@@ -15,20 +15,34 @@ Item {
     property string panel
     property string lastPanel: "picture"
     property bool settingsOpen: false
+    property bool statistics: false
     readonly property bool home: !film.loaded
-    readonly property bool asking: goTo.visible || address.visible || commands.visible || menu.visible
+    readonly property bool asking: (goTo.item?.visible ?? false) || (address.item?.visible ?? false) || (commands.item?.visible ?? false) || (menu.item?.visible ?? false)
     readonly property bool showControls: film.loaded && !settingsOpen && (awake || asking)
     /** Whether there has to be a window for this. */
-    readonly property bool needed: home || settingsOpen || controls.opacity > 0 || side.visible || osd.shown || notice.visible || asking
-    readonly property bool pointerHidden: film.loaded && !settingsOpen && !awake && !asking && !side.hovered
+    readonly property bool needed: home || settingsOpen || controls.opacity > 0 || (side.item?.visible ?? false) || (figures.item?.visible ?? false) || osd.shown || notice.visible || asking
+    readonly property bool pointerHidden: film.loaded && !settingsOpen && !awake && !asking && !(side.item?.hovered ?? false)
 
     function wake() {
         awake = true;
         idle.restart();
     }
+    function openLazy(loader) {
+        loader.active = true;
+        loader.item?.open();
+    }
+    function popupMenu(a, b, c) {
+        menu.active = true;
+        if (c !== undefined) {
+            menu.item?.popup(a, b, c);
+        } else {
+            menu.item?.popup(a, b);
+        }
+    }
     function openPanel(page: string) {
         panel = page === panel ? "" : page;
         if (panel) {
+            side.active = true;
             lastPanel = panel;
         }
         wake();
@@ -42,12 +56,19 @@ Item {
             return;
         }
         switch (id) {
-        case "open": films.open(); break;
-        case "open-address": address.open(); break;
-        case "load-subtitle": subtitles.open(); break;
-        case "go-to": goTo.open(); break;
-        case "palette": commands.visible ? commands.close() : commands.open(); break;
+        case "open": openLazy(films); break;
+        case "open-address": openLazy(address); break;
+        case "load-subtitle": openLazy(subtitles); break;
+        case "go-to": openLazy(goTo); break;
+        case "palette":
+            if (commands.item?.visible) {
+                commands.item.close();
+            } else {
+                openLazy(commands);
+            }
+            break;
         case "settings": settingsOpen = !settingsOpen; break;
+        case "statistics": statistics = !statistics; break;
         case "leave":
             if (settingsOpen) {
                 settingsOpen = false;
@@ -183,7 +204,7 @@ Item {
         }
         onClicked: mouse => {
             switch (mouse.button) {
-            case Qt.RightButton: menu.popup(mouse.x, mouse.y); break;
+            case Qt.RightButton: main.popupMenu(mouse.x, mouse.y); break;
             case Qt.MiddleButton: host.toggleFullScreen(); break;
             case Qt.BackButton: Actions.perform("back"); break;
             case Qt.ForwardButton: Actions.perform("forward"); break;
@@ -229,9 +250,10 @@ Item {
         radius: host.square ? 0 : Look.radius
         color: Look.window
 
-        HomePage {
+        Loader {
             anchors { fill: parent; topMargin: Look.titleBar }
-            visible: main.home && !main.settingsOpen
+            active: main.home && !main.settingsOpen
+            source: "HomePage.qml"
         }
         Loader {
             anchors { fill: parent; topMargin: Look.titleBar }
@@ -284,21 +306,35 @@ Item {
         opacity: main.showControls ? 1 : 0
         panel: main.panel
         onPanelRequested: panel => main.openPanel(panel)
-        onMenuRequested: button => menu.popup(button, 0, -menu.implicitHeight - 8)
+        onMenuRequested: button => {
+            menu.active = true;
+            menu.item?.popup(button, 0, -(menu.item?.implicitHeight ?? 0) - 8);
+        }
         Behavior on opacity {
             NumberAnimation { duration: 140 }
         }
     }
-    SidePanel {
+    Loader {
         id: side
+        active: false
         anchors { right: parent.right; rightMargin: 12; top: parent.top; topMargin: Look.titleBar + 8; bottom: parent.bottom; bottomMargin: 116 }
         width: Math.min(380, parent.width - 24)
-        page: film.loaded && !main.settingsOpen ? main.panel : ""
-        onOpened: page => main.panel = page
+        sourceComponent: SidePanel {
+            page: film.loaded && !main.settingsOpen ? main.panel : ""
+            onOpened: page => main.panel = page
+        }
+    }
+    Loader {
+        id: figures
+        active: main.statistics && film.loaded && !main.settingsOpen
+        x: 20
+        y: Look.titleBar + 12
+        width: Math.min(460, parent.width - 40)
+        source: "Statistics.qml"
     }
     Osd {
         id: osd
-        x: 20
+        x: figures.item && figures.item.visible && figures.x + figures.width + width + 32 < parent.width ? figures.x + figures.width + 12 : 20
         y: Look.titleBar + 12
     }
     Notice {
@@ -321,39 +357,53 @@ Item {
         enabled: !host.square
     }
 
-    ContextMenu {
+    Loader {
         id: menu
+        active: false
+        source: "ContextMenu.qml"
     }
-    GoToDialog {
+    Loader {
         id: goTo
+        active: false
+        source: "GoToDialog.qml"
     }
-    AddressDialog {
+    Loader {
         id: address
+        active: false
+        source: "AddressDialog.qml"
     }
-    CommandPalette {
+    Loader {
         id: commands
+        active: false
+        source: "CommandPalette.qml"
     }
-    FileDialog {
+    Loader {
         id: films
-        parentWindow: host
-        title: i18nc("@title:window", "Open")
-        fileMode: FileDialog.OpenFiles
-        nameFilters: [
-            i18nc("@item:inlistbox", "Videos") + " (*.mkv *.mp4 *.m4v *.mov *.avi *.webm *.ts *.m2ts *.mts *.mpg *.mpeg *.vob *.wmv *.flv *.ogv *.3gp *.m3u *.m3u8)",
-            i18nc("@item:inlistbox", "All files") + " (*)",
-        ]
-        onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
+        active: false
+        sourceComponent: FileDialog {
+            parentWindow: host
+            title: i18nc("@title:window", "Open")
+            fileMode: FileDialog.OpenFiles
+            nameFilters: [
+                i18nc("@item:inlistbox", "Videos") + " (*.mkv *.mp4 *.m4v *.mov *.avi *.webm *.ts *.m2ts *.mts *.mpg *.mpeg *.vob *.wmv *.flv *.ogv *.3gp *.m3u *.m3u8)",
+                i18nc("@item:inlistbox", "All files") + " (*)",
+            ]
+            onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
+        }
     }
-    FileDialog {
+    Loader {
         id: subtitles
-        parentWindow: host
-        title: i18nc("@title:window", "Load subtitles")
-        fileMode: FileDialog.OpenFiles
-        currentFolder: host.folder(film.path)
-        nameFilters: [
-            i18nc("@item:inlistbox", "Subtitles") + " (*.srt *.ass *.ssa *.sup *.sub *.idx *.vtt *.ttml *.smi *.mks)",
-            i18nc("@item:inlistbox", "All files") + " (*)",
-        ]
-        onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
+        active: false
+        sourceComponent: FileDialog {
+            parentWindow: host
+            title: i18nc("@title:window", "Load subtitles")
+            fileMode: FileDialog.OpenFiles
+            currentFolder: host.folder(film.path)
+            nameFilters: [
+                i18nc("@item:inlistbox", "Subtitles") + " (*.srt *.ass *.ssa *.sup *.sub *.idx *.vtt *.ttml *.smi *.mks)",
+                i18nc("@item:inlistbox", "All files") + " (*)",
+            ]
+            onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
+        }
     }
 }

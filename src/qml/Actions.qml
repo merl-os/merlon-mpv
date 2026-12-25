@@ -63,6 +63,7 @@ QtObject {
         "size-100": i18nc("@action", "Window at 100% of the video"),
         "size-200": i18nc("@action", "Window at 200% of the video"),
         "panel-fidelity": i18nc("@action", "Fidelity"),
+        "statistics": i18nc("@action", "Figures over the video"),
         "panel-picture": i18nc("@action", "Picture"),
         "panel-subtitles": i18nc("@action", "Subtitles"),
         "panel-playlist": i18nc("@action", "Playlist"),

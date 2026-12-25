@@ -80,6 +80,7 @@ Menu {
     }
     MenuSeparator { visible: menu.loaded }
     MenuItem { perform: "panel-fidelity"; visible: menu.loaded }
+    MenuItem { perform: "statistics"; visible: menu.loaded }
     MenuItem { perform: "panel-picture"; visible: menu.loaded }
     MenuItem { perform: "panel-playlist"; visible: menu.loaded }
     MenuItem { perform: "save-picture"; visible: menu.loaded }
