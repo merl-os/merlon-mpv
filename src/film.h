@@ -4,13 +4,11 @@
 #include <QImage>
 #include <QJsonObject>
 #include <QQmlPropertyMap>
+#include <QVariantMap>
 
-struct Engine;
+class Director;
 
-/** @param request one of those of engine/src/request.rs */
-void ask(Engine *engine, const QJsonObject &request);
-
-/** What QML knows of the engine: each thing that it tells is a property. */
+/** What QML knows of the engine: each property published by Director is exposed reactively. */
 class Film : public QQmlPropertyMap
 {
     Q_OBJECT
@@ -18,28 +16,28 @@ class Film : public QQmlPropertyMap
 public:
     explicit Film(QObject *parent = nullptr);
 
-    void setEngine(Engine *engine);
-    /** From the thread of the engine. */
-    void tell(const QByteArray &message);
+    void setDirector(Director *director);
+    /** Called from the Director thread. */
+    void tell(const QVariantMap &message);
     void show(const QImage &thumbnail);
-    /** The last one, for the image provider. */
+    /** The last seek-bar thumbnail, for the QML image provider. */
     QImage thumbnail() const;
 
     Q_INVOKABLE void ask(const QJsonObject &request);
     /** Something of mpv, for this film. */
     Q_INVOKABLE void set(const QString &name, const QJsonValue &value);
-    /** Something of the settings, for ever. */
+    /** Something of the settings, persisted to settings.toml. */
     Q_INVOKABLE void choose(const QString &name, const QJsonValue &value);
 
 Q_SIGNALS:
-    /** What has changed, already in its properties. */
+    /** What has changed, already updated in the map's properties. */
     void told(const QVariantMap &changes);
     void happened(const QVariantMap &event);
 
 private:
-    void receive(const QByteArray &message);
+    void receive(const QVariantMap &message);
 
-    Engine *m_engine = nullptr;
+    Director *m_director = nullptr;
     QImage m_thumbnail;
     int m_shown = 0;
 };

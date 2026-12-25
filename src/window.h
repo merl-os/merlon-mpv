@@ -6,11 +6,11 @@
 #include <QRasterWindow>
 #include <QUrl>
 
-struct Engine;
+class Director;
 
 /**
  * The window of the program. It is black, and there are two more inside: that of the film, which is
- * the engine's, and over it that of everything else, which is only there when there is something to show.
+ * mpv's Vulkan Wayland subsurface, and over it that of everything else, which is only there when needed.
  */
 class Window : public QRasterWindow
 {
@@ -22,7 +22,7 @@ public:
     Window();
 
     /** @param over what goes over the film; its root says with `needed` when it has to be there */
-    void setUp(Engine *engine, QQuickView *over);
+    void setUp(Director *director, QQuickView *over);
     /** That it is not hidden, or that it is not shown. For the tests. */
     void setAlways(bool shown);
 
@@ -75,7 +75,7 @@ private:
     void moved(const QPointF &position);
     bool dragged(QEvent *event);
 
-    Engine *m_engine = nullptr;
+    Director *m_director = nullptr;
     QPointer<QQuickView> m_over;
     QPointF m_pointer;
     QSize m_filmSize;

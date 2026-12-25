@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "captionglyph.h"
-#include "engine.h"
+#include "engine/director.h"
+#include "engine/memory.h"
 #include "film.h"
 #include "mpris.h"
 #include "nightlight.h"
@@ -16,6 +17,7 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QQmlContext>
@@ -28,6 +30,10 @@
 #include <qpa/qplatformwindow_p.h>
 
 #include <clocale>
+#include <filesystem>
+#include <memory>
+#include <utility>
+#include <vector>
 
 using namespace Qt::StringLiterals;
 
@@ -36,11 +42,11 @@ namespace
 /** Files as seen from `folder`, and addresses. */
 QJsonArray paths(const QStringList &arguments, const QString &folder)
 {
-    QJsonArray paths;
+    QJsonArray list;
     for (const QString &argument : arguments) {
-        paths.append(Window::path(QUrl::fromUserInput(argument, folder, QUrl::AssumeLocalFile)));
+        list.append(Window::path(QUrl::fromUserInput(argument, folder, QUrl::AssumeLocalFile)));
     }
-    return paths;
+    return list;
 }
 
 /** "image://thumbnail/…", whatever it is: the last one that the engine has given. */
@@ -64,15 +70,14 @@ private:
     const Film *m_film;
 };
 
-/** From a thread of the engine. */
-void take(void *film, const char *file, const unsigned char *pixels, int width, int height)
+/** Called from the thumbnails thread. */
+void takeThumbnail(Film *film, const std::optional<std::filesystem::path> &file, const QImage &image)
 {
-    const QImage image(pixels, width, height, width * 4, QImage::Format_RGBX8888);
-    const QString path = QFile::decodeName(file);
-    if (path.isEmpty()) {
-        static_cast<Film *>(film)->show(image.copy());
+    if (!file) {
+        film->show(image);
         return;
     }
+    const QString path = QString::fromStdString(file->string());
     QDir().mkpath(QFileInfo(path).path());
     QSaveFile saved(path);
     if (!saved.open(QIODevice::WriteOnly) || !image.save(&saved, "JPG", 88) || !saved.commit()) {
@@ -113,6 +118,8 @@ void listen(Film *film, const QCommandLineParser &parser)
 
 int main(int argc, char *argv[])
 {
+    // Configure glibc arenas and mmap threshold before Qt or drivers spawn threads.
+    Memory::setUp();
     KIconTheme::initTheme();
     QApplication application(argc, argv);
     // Qt sets the user's, and mpv does not read decimals with a comma.
@@ -177,25 +184,46 @@ int main(int argc, char *argv[])
         qCritical("This needs a Wayland session.");
         return 1;
     }
-    QList<QByteArray> options;
-    QList<const char *> pointers;
+
+    std::vector<std::pair<QString, QString>> options;
     for (const QString &option : parser.values(u"option"_s)) {
-        options.append(option.toUtf8());
+        const qsizetype eq = option.indexOf(u'=');
+        if (eq >= 0) {
+            options.emplace_back(option.left(eq), option.mid(eq + 1));
+        } else {
+            options.emplace_back(option, u"yes"_s);
+        }
     }
-    for (const QByteArray &option : std::as_const(options)) {
-        pointers.append(option.constData());
-    }
+
     Film film;
-    const auto tell = [](void *film, const char *message) {
-        static_cast<Film *>(film)->tell(message);
-    };
-    std::unique_ptr<Engine, decltype(&engine_destroy)> engine(
-        engine_create(wayland->display(), native->surface(), pointers.constData(), pointers.size(), tell, take, &film),
-        engine_destroy);
-    if (!engine) {
+    auto director = std::make_unique<Director>(
+        wayland->display(),
+        native->surface(),
+        options,
+        [&film](const QVariantMap &message) {
+            film.tell(message);
+        },
+        [&film](const std::optional<std::filesystem::path> &file, const QImage &image) {
+            takeThumbnail(&film, file, image);
+        },
+        [&window] {
+            QMetaObject::invokeMethod(
+                &window,
+                [&window] {
+                    window.update();
+                },
+                Qt::QueuedConnection);
+        });
+    if (!director->valid()) {
         return 1;
     }
-    film.setEngine(engine.get());
+    film.setDirector(director.get());
+    // Give mpv the window geometry before loadfile so Vulkan builds the swapchain once.
+    {
+        const QSize pixels = (QSizeF(window.size()) * window.devicePixelRatio()).toSize();
+        director
+            ->resize(window.width(), window.height(), pixels.width(), pixels.height(), window.visibility() == QWindow::FullScreen, window.isSquare() ? 0 : 8);
+    }
 
     qmlRegisterType<CaptionGlyph>("org.mediaplayer.core", 1, 0, "CaptionGlyph");
     QQuickView over;
@@ -232,11 +260,11 @@ int main(int argc, char *argv[])
     if (parser.isSet(u"controls"_s) && parser.value(u"controls"_s) != "auto"_L1) {
         window.setAlways(parser.value(u"controls"_s) == "always"_L1);
     }
-    window.setUp(engine.get(), &over);
+    window.setUp(director.get(), &over);
     new Mpris(&film, &window);
     QObject::connect(&window, &Window::closing, &film, [&] {
-        film.setEngine(nullptr);
-        engine.reset();
+        film.setDirector(nullptr);
+        director.reset();
     });
     QObject::connect(&film, &Film::told, &window, [&](const QVariantMap &changes) {
         if (changes.contains(u"videoParams"_s)) {

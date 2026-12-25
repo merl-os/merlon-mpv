@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "window.h"
 
-#include "engine.h"
+#include "engine/director.h"
 #include "film.h"
 
 #include <KUrlMimeData>
@@ -75,16 +75,17 @@ void Window::save() const
     }
 }
 
-void Window::setUp(Engine *engine, QQuickView *over)
+void Window::setUp(Director *director, QQuickView *over)
 {
-    m_engine = engine;
+    m_director = director;
     m_over = over;
     over->installEventFilter(this);
     over->setGeometry(QRect(QPoint(), size()));
     connect(over->rootObject(), SIGNAL(neededChanged()), this, SLOT(showOrHide()));
     connect(over->rootObject(), SIGNAL(pointerHiddenChanged()), this, SLOT(showOrHide()));
     connect(over, &QWindow::focusObjectChanged, this, &QWindow::focusObjectChanged);
-    // The keyboard is always of this window, and it passes on what it gets.
+    // The keyboard is always of this window, and it passes on what it gets. The other one is not told when it goes:
+    // Qt Quick would take the focus from its item, and only gives it back to the window that has the keyboard.
     QFocusEvent focus(QEvent::FocusIn);
     QCoreApplication::sendEvent(over, &focus);
     tellSize();
@@ -93,10 +94,11 @@ void Window::setUp(Engine *engine, QQuickView *over)
 
 void Window::end()
 {
-    if (m_engine) {
+    if (m_director) {
         save();
         m_over->hide();
-        m_engine = nullptr;
+        m_director->placeBelow(nullptr);
+        m_director = nullptr;
         Q_EMIT closing();
     }
 }
@@ -115,8 +117,8 @@ void Window::showOrHide()
         return;
     }
     m_over->setVisible(needed);
-    if (needed) {
-        engine_place_below(m_engine, nativeSurface(m_over));
+    if (m_director) {
+        m_director->placeBelow(needed ? nativeSurface(m_over) : nullptr);
     }
     // The order of the ones inside changes when this one is painted.
     update();
@@ -235,11 +237,11 @@ void Window::copy(const QString &text)
 
 void Window::tellSize()
 {
-    if (!m_engine) {
+    if (!m_director) {
         return;
     }
     const QSize pixels = (QSizeF(size()) * devicePixelRatio()).toSize();
-    engine_resize(m_engine, width(), height(), pixels.width(), pixels.height(), visibility() == FullScreen, isSquare() ? 0 : int(s_radius));
+    m_director->resize(width(), height(), pixels.width(), pixels.height(), visibility() == FullScreen, isSquare() ? 0 : int(s_radius));
 }
 
 void Window::moved(const QPointF &position)
@@ -285,13 +287,6 @@ bool Window::event(QEvent *event)
     case QEvent::DragMove:
     case QEvent::Drop:
         return dragged(event) || QRasterWindow::event(event);
-    case QEvent::FocusIn:
-    case QEvent::FocusOut:
-        if (m_over) {
-            QFocusEvent focus(event->type(), static_cast<QFocusEvent *>(event)->reason());
-            QCoreApplication::sendEvent(m_over, &focus);
-        }
-        break;
     case QEvent::Close:
         end();
         break;
@@ -353,17 +348,18 @@ void Window::resizeEvent(QResizeEvent *event)
 
 void Window::keyPressEvent(QKeyEvent *event)
 {
-    if (m_over && m_over->isVisible()) {
+    // Without anybody to give it to, it would come back as if it had been used.
+    if (m_over && m_over->isVisible() && m_over->activeFocusItem()) {
         QCoreApplication::sendEvent(m_over, event);
         if (event->isAccepted()) {
             return;
         }
     }
     const QString name = keyOf(event->key(), event->modifiers().toInt());
-    if (!m_engine || name.isEmpty()) {
+    if (!m_director || name.isEmpty()) {
         return;
     }
-    ask(m_engine, {{u"do"_s, u"key"_s}, {u"key"_s, name}, {u"again"_s, event->isAutoRepeat()}});
+    m_director->ask({{u"do"_s, u"key"_s}, {u"key"_s, name}, {u"again"_s, event->isAutoRepeat()}});
     event->accept();
 }
 
