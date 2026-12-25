@@ -33,7 +33,7 @@ RUN dnf install -y --setopt=install_weak_deps=False distribution-gpg-keys \
 # Upstream mpv and libplacebo at pinned commits. scripts/dev.sh builds them with patches/.
 ARG LIBPLACEBO=aaafef9d3f42daadb89511a04a83f6355443abae
 ARG MPV=af4a2cd74959d5f734f3d772dae7362c661cf740
-ARG NVCODEC=n13.0.19.1
+ARG NVCODEC=n13.1.15.0
 RUN set -e; mkdir /src; cd /src; \
     git clone -q --filter=blob:none https://code.videolan.org/videolan/libplacebo.git; \
     git -C libplacebo checkout -q "${LIBPLACEBO}"; \
@@ -46,7 +46,7 @@ RUN set -e; mkdir /src; cd /src; \
 # Our FFmpeg: upstream, without changes, and only with what a player uses. That of the distributions is linked to
 # everything there is (encoders, Samba, speech, OCR...): some 250 libraries more, that take longer to load than Qt.
 # The one of RPM Fusion stays in /usr for the films of the tests.
-ARG FFMPEG=n9.0.3
+ARG FFMPEG=n9.1
 RUN dnf install -y --setopt=install_weak_deps=False nasm make openssl-devel libdav1d-devel zvbi-devel libxml2-devel \
         zlib-devel bzip2-devel xz-devel \
     && dnf clean all
