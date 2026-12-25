@@ -22,7 +22,7 @@ payload="$(mktemp -d "${OUT}/root.XXXXXX")"
 list() { (cd "$1" && find . ! -type d ! -path './lib/.build-id/*' ! -path './lib64/mediaplayer/*' | sort); }
 in_container 'rm -rf build/stage && cmake --install build --prefix build/stage >/dev/null'
 # The licences of what the package carries besides are only in it.
-check "it has everything that gets installed" "$(printf '> ./share/licenses/mediaplayer/%s\n' libplacebo.txt mpv.txt rust-crates.txt)" \
+check "it has everything that gets installed" "$(printf '> ./share/licenses/mediaplayer/%s\n' libplacebo.txt mpv.txt)" \
   "$(diff <(list "${ROOT}/build/stage") <(list "${payload}/usr") | grep '^[<>]')"
 check "its own mpv and libplacebo, and nothing else" "libmpv libplacebo" \
   "$(find "${payload}/usr/lib64/mediaplayer" -type f -printf '%f\n' | sed 's/\.so.*//' | sort | xargs)"
