@@ -16,7 +16,7 @@ import sys
 SIZE, COLUMNS, ROWS = 120, 16, 9
 # In levels of 10 bits. Half a level is lost each time that mpv keeps its work in half floats, which NVIDIA
 # cuts instead of rounding, and it does that twice when it enlarges the film. The rest is our rounding.
-TOLERANCE = 1.5
+TOLERANCE = 1.2
 LUMA = {"2020": (0.2627, 0.0593), "709": (0.2126, 0.0722)}
 
 

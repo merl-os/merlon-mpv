@@ -146,12 +146,12 @@ def check_report(path, expected_transfer, expected_primaries, expected_out_trc, 
     anon = float(mem.get("anonMiB", 0) or 0)
     threads = int(mem.get("threads", 0) or 0)
     # Guard against driver/CUDA context leaks or unbounded software-decoder thread pools.
-    if rss > 650.0:
+    if rss > 450.0:
         ok = False
-        reasons.append(f"rss={rss:.0f}MiB > 650MiB")
-    if anon > 280.0:
+        reasons.append(f"rss={rss:.0f}MiB > 450MiB")
+    if anon > 230.0:
         ok = False
-        reasons.append(f"anon={anon:.0f}MiB > 280MiB")
+        reasons.append(f"anon={anon:.0f}MiB > 230MiB")
 
     mem_str = f" rss={rss:.0f}MiB(peak={peak:.0f},anon={anon:.0f},thr={threads})" if rss > 0 else ""
     print(
