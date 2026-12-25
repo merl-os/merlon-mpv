@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Dialogs
 
 /** What there is without a film: the last ones, those of the folders, and how to open another. */
 Page {
@@ -65,7 +64,7 @@ Page {
                 rows: 4
                 LinkButton {
                     text: i18nc("@action:button", "Add a folder…")
-                    onClicked: folder.open()
+                    onClicked: folder.active ? folder.item.open() : folder.active = true
                 }
             }
             Rectangle {
@@ -156,12 +155,18 @@ Page {
             }
         }
     }
-    FolderDialog {
+    Loader {
         id: folder
-        parentWindow: host
-        title: i18nc("@title:window", "Add a folder of videos")
-        onAccepted: {
-            const path = host.path(selectedFolder);
+        active: false
+        source: "FolderPicker.qml"
+        onLoaded: {
+            item.title = i18nc("@title:window", "Add a folder of videos");
+            item.open();
+        }
+    }
+    Connections {
+        target: folder.item
+        function onPicked(path) {
             const paths = page.folders.map(folder => folder.path);
             if (!paths.includes(path)) {
                 film.choose("folders", [...paths, path]);

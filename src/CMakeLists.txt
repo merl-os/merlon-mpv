@@ -3,6 +3,7 @@ add_library(mediaplayer_engine STATIC
     engine/clock.cpp
     engine/control.cpp
     engine/director.cpp
+    engine/drivers.cpp
     engine/fidelity.cpp
     engine/history.cpp
     engine/library.cpp
@@ -18,6 +19,7 @@ add_library(mediaplayer_engine STATIC
 add_wayland_protocol(mediaplayer_engine "${CMAKE_SOURCE_DIR}/protocols/kde-output-device-v2.xml" kde-output-device-v2)
 add_wayland_protocol(mediaplayer_engine "${CMAKE_SOURCE_DIR}/protocols/plasma-window-management.xml" plasma-window-management)
 add_wayland_protocol(mediaplayer_engine "${WAYLAND_PROTOCOLS_DIR}/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml" idle-inhibit-unstable-v1)
+add_wayland_protocol(mediaplayer_engine "${WAYLAND_PROTOCOLS_DIR}/staging/single-pixel-buffer/single-pixel-buffer-v1.xml" single-pixel-buffer-v1)
 target_include_directories(mediaplayer_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(mediaplayer_engine PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(mediaplayer_engine PUBLIC

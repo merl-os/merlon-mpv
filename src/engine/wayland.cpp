@@ -4,6 +4,7 @@
 #include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "kde-output-device-v2-client-protocol.h"
 #include "plasma-window-management-client-protocol.h"
+#include "single-pixel-buffer-v1-client-protocol.h"
 
 #include <wayland-client.h>
 
@@ -440,6 +441,75 @@ void Awake::keep(bool awake)
         m_impl->inhibitor = zwp_idle_inhibit_manager_v1_create_inhibitor(m_impl->manager, m_impl->window);
     }
     wl_display_flush(m_impl->display);
+}
+
+// ---------- PlainPixel (wp_single_pixel_buffer_v1) ----------
+
+PlainPixel::PlainPixel(wl_display *display, QRgb colour)
+{
+    struct Found {
+        wp_single_pixel_buffer_manager_v1 *manager = nullptr;
+        bool viewporter = false;
+        bool fractional = false;
+    } found;
+    static const wl_registry_listener listener = {
+        .global =
+            [](void *data, wl_registry *registry, uint32_t name, const char *interface, uint32_t) {
+                auto *f = static_cast<Found *>(data);
+                if (std::strcmp(interface, wp_single_pixel_buffer_manager_v1_interface.name) == 0) {
+                    f->manager =
+                        static_cast<wp_single_pixel_buffer_manager_v1 *>(wl_registry_bind(registry, name, &wp_single_pixel_buffer_manager_v1_interface, 1));
+                } else if (std::strcmp(interface, "wp_viewporter") == 0) {
+                    f->viewporter = true;
+                } else if (std::strcmp(interface, "wp_fractional_scale_manager_v1") == 0) {
+                    f->fractional = true;
+                }
+            },
+        .global_remove = noop<void *, wl_registry *, uint32_t>,
+    };
+
+    wl_event_queue *queue = wl_display_create_queue(display);
+    auto *wrapper = static_cast<wl_display *>(wl_proxy_create_wrapper(display));
+    wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(wrapper), queue);
+    wl_registry *registry = wl_display_get_registry(wrapper);
+    wl_proxy_wrapper_destroy(wrapper);
+    wl_registry_add_listener(registry, &listener, &found);
+    wl_display_roundtrip_queue(display, queue);
+    if (found.manager) {
+        if (found.viewporter && found.fractional) {
+            // From 255 to all the bits.
+            constexpr uint32_t part = UINT32_MAX / 255;
+            m_buffer = wp_single_pixel_buffer_manager_v1_create_u32_rgba_buffer(found.manager,
+                                                                                qRed(colour) * part,
+                                                                                qGreen(colour) * part,
+                                                                                qBlue(colour) * part,
+                                                                                UINT32_MAX);
+            // It outlives this queue. Nobody listens to when it is let go: it never changes.
+            wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(m_buffer), nullptr);
+        }
+        wp_single_pixel_buffer_manager_v1_destroy(found.manager);
+    }
+    wl_registry_destroy(registry);
+    wl_event_queue_destroy(queue);
+}
+
+PlainPixel::~PlainPixel()
+{
+    if (m_buffer) {
+        wl_buffer_destroy(m_buffer);
+    }
+}
+
+void PlainPixel::fill(wl_surface *surface) const
+{
+    wl_surface_attach(surface, m_buffer, 0, 0);
+    wl_surface_damage_buffer(surface, 0, 0, INT32_MAX, INT32_MAX);
+    wl_surface_commit(surface);
+}
+
+void commit(wl_surface *surface)
+{
+    wl_surface_commit(surface);
 }
 
 // ---------- toggleOnTop (org_kde_plasma_window_management) ----------

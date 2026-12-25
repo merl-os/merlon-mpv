@@ -135,6 +135,11 @@ bool isFilmFile(const fs::path &path)
     return hasExtension(path, s_films);
 }
 
+bool isShare(const QString &path)
+{
+    return path.startsWith("smb://"_L1, Qt::CaseInsensitive) || path.startsWith("sftp://"_L1, Qt::CaseInsensitive);
+}
+
 bool isSubtitleFile(const QString &path)
 {
     return hasExtension(fs::path(path.toStdString()), s_subtitles);

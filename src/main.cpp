@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "captionglyph.h"
 #include "engine/director.h"
+#include "engine/drivers.h"
 #include "engine/memory.h"
 #include "film.h"
 #include "mpris.h"
@@ -17,14 +18,16 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
+#include <QImageReader>
+#include <QImageWriter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickStyle>
-#include <QSaveFile>
 #include <QTimer>
 #include <qguiapplication_platform.h>
 #include <qpa/qplatformwindow_p.h>
@@ -70,6 +73,26 @@ private:
     const Film *m_film;
 };
 
+/**
+ * "image://face/…", with the path of the picture. Given a file, Qt Quick asks which formats there are, and for that it
+ * loads the plugins of all of them.
+ */
+class Face : public QQuickImageProvider
+{
+public:
+    Face()
+        : QQuickImageProvider(Image, ForceAsynchronousImageLoading)
+    {
+    }
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &) override
+    {
+        const QImage image = QImageReader(QUrl::fromPercentEncoding(id.toUtf8())).read();
+        *size = image.size();
+        return image;
+    }
+};
+
 /** Called from the thumbnails thread. */
 void takeThumbnail(Film *film, const std::optional<std::filesystem::path> &file, const QImage &image)
 {
@@ -79,9 +102,20 @@ void takeThumbnail(Film *film, const std::optional<std::filesystem::path> &file,
     }
     const QString path = QString::fromStdString(file->string());
     QDir().mkpath(QFileInfo(path).path());
-    QSaveFile saved(path);
-    if (!saved.open(QIODevice::WriteOnly) || !image.save(&saved, "JPG", 88) || !saved.commit()) {
-        qWarning().noquote() << path << saved.errorString();
+    // By the name of a file Qt goes straight to the plugin for it. Asked for a format, or with a QSaveFile, it loads one
+    // after another until it finds it, and those of KDE bring in tens of libraries that would stay.
+    QFile written(path + ".new.jpg"_L1);
+    QImageWriter writer(&written, {});
+    writer.setQuality(88);
+    std::error_code error;
+    if (!writer.write(image)) {
+        qWarning().noquote() << path << writer.errorString();
+    } else {
+        written.close();
+        std::filesystem::rename(written.filesystemFileName(), *file, error);
+    }
+    if (error) {
+        qWarning().noquote() << path << QString::fromStdString(error.message());
     }
 }
 
@@ -120,6 +154,7 @@ int main(int argc, char *argv[])
 {
     // Configure glibc arenas and mmap threshold before Qt or drivers spawn threads.
     Memory::setUp();
+    useOwnDrivers();
     KIconTheme::initTheme();
     QApplication application(argc, argv);
     // Qt sets the user's, and mpv does not read decimals with a comma.
@@ -171,6 +206,7 @@ int main(int argc, char *argv[])
     Window window;
     window.setTitle(about.displayName());
     window.restore();
+    window.setBlack(!parser.positionalArguments().isEmpty());
     new Shadow(&window);
     if (parser.isSet(u"fullscreen"_s)) {
         window.showFullScreen();
@@ -210,7 +246,7 @@ int main(int argc, char *argv[])
             QMetaObject::invokeMethod(
                 &window,
                 [&window] {
-                    window.update();
+                    window.requestUpdate();
                 },
                 Qt::QueuedConnection);
         });
@@ -225,6 +261,21 @@ int main(int argc, char *argv[])
             ->resize(window.width(), window.height(), pixels.width(), pixels.height(), window.visibility() == QWindow::FullScreen, window.isSquare() ? 0 : 8);
     }
 
+    // Before the interface, which does not have to be there for the film to start.
+    const auto open = [&](const QStringList &arguments, const QString &folder) {
+        if (!arguments.isEmpty()) {
+            film.insert(u"loaded"_s, true);
+            film.ask({{u"do"_s, u"open"_s}, {u"paths"_s, paths(arguments, folder)}});
+        }
+    };
+    open(parser.positionalArguments(), QDir::currentPath());
+    // The interface takes a while, and the window does not have to wait for it to be seen.
+    QElapsedTimer waited;
+    waited.start();
+    while (!window.isExposed() && !waited.hasExpired(60)) {
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::WaitForMoreEvents, 10);
+    }
+
     qmlRegisterType<CaptionGlyph>("org.mediaplayer.core", 1, 0, "CaptionGlyph");
     QQuickView over;
     over.setParent(&window);
@@ -234,18 +285,11 @@ int main(int argc, char *argv[])
     over.setResizeMode(QQuickView::SizeRootObjectToView);
     KLocalization::setupLocalizedContext(over.engine());
     over.engine()->addImageProvider(u"thumbnail"_s, new Thumbnail(&film));
+    over.engine()->addImageProvider(u"face"_s, new Face);
     over.rootContext()->setContextProperty(u"film"_s, &film);
     over.rootContext()->setContextProperty(u"host"_s, &window);
     over.rootContext()->setContextProperty(u"nightLight"_s, new NightLight(&film));
 
-    // Before the interface, which does not have to be there for the film to start.
-    const auto open = [&](const QStringList &arguments, const QString &folder) {
-        if (!arguments.isEmpty()) {
-            film.insert(u"loaded"_s, true);
-            film.ask({{u"do"_s, u"open"_s}, {u"paths"_s, paths(arguments, folder)}});
-        }
-    };
-    open(parser.positionalArguments(), QDir::currentPath());
     listen(&film, parser);
     QObject::connect(&service, &KDBusService::activateRequested, &window, [&](const QStringList &arguments, const QString &folder) {
         open(arguments.mid(1), folder);
@@ -271,12 +315,16 @@ int main(int argc, char *argv[])
             const QVariantMap video = changes.value(u"videoParams"_s).toMap();
             window.setFilmSize({video.value(u"dw"_s).toInt(), video.value(u"dh"_s).toInt()});
         }
+        if (changes.contains(u"loaded"_s)) {
+            window.setBlack(film.value(u"loaded"_s).toBool());
+        }
         if (changes.contains(u"title"_s) || changes.contains(u"loaded"_s)) {
             const QString title = film.value(u"title"_s).toString();
             const QString name = KAboutData::applicationData().displayName();
             window.setTitle(film.value(u"loaded"_s).toBool() && !title.isEmpty() ? u"%1 — %2"_s.arg(title, name) : name);
         }
     });
+    film.start();
     const int result = application.exec();
     window.end();
     return result;

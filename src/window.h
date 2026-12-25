@@ -3,16 +3,20 @@
 
 #include <QPointer>
 #include <QQuickView>
-#include <QRasterWindow>
 #include <QUrl>
+#include <QWindow>
 
+#include <memory>
+
+class PlainPixel;
 class Director;
+class QBackingStore;
 
 /**
  * The window of the program. It is black, and there are two more inside: that of the film, which is
  * mpv's Vulkan Wayland subsurface, and over it that of everything else, which is only there when needed.
  */
-class Window : public QRasterWindow
+class Window : public QWindow
 {
     Q_OBJECT
     /** It fills the screen, so its corners are not round. */
@@ -20,6 +24,7 @@ class Window : public QRasterWindow
 
 public:
     Window();
+    ~Window() override;
 
     /** @param over what goes over the film; its root says with `needed` when it has to be there */
     void setUp(Director *director, QQuickView *over);
@@ -45,6 +50,8 @@ public:
     Q_INVOKABLE static void copy(const QString &text);
 
     void setFilmSize(const QSize &pixels);
+    /** Black under a film, and otherwise as the page that goes over it, for it not to be seen before that. */
+    void setBlack(bool black);
     /** It lets go of the engine. By itself when it is closed, but the program may end without that. */
     void end();
     /** As it was the last time. */
@@ -61,7 +68,6 @@ Q_SIGNALS:
 protected:
     bool event(QEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
-    void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
@@ -71,6 +77,7 @@ private Q_SLOTS:
 
 private:
     void tellSize();
+    void paint();
     void save() const;
     void moved(const QPointF &position);
     bool dragged(QEvent *event);
@@ -83,4 +90,9 @@ private:
     QSize m_wanted;
     bool m_always = false;
     bool m_never = false;
+    QColor m_colour = Qt::black;
+    std::unique_ptr<QBackingStore> m_store;
+    std::unique_ptr<PlainPixel> m_pixel;
+    /** What is painted in the store, in pixels. */
+    QSize m_painted;
 };

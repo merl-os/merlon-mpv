@@ -1,7 +1,6 @@
 import QtQuick
-import QtQuick.Dialogs
 import QtQuick.Window
-import org.kde.kirigami as Kirigami
+import org.kde.kirigami.platform as Kirigami
 
 /**
  * All that is seen over the film, in a window of its own: when there is nothing to show it is not there,
@@ -319,9 +318,13 @@ Item {
         active: false
         anchors { right: parent.right; rightMargin: 12; top: parent.top; topMargin: Look.titleBar + 8; bottom: parent.bottom; bottomMargin: 116 }
         width: Math.min(380, parent.width - 24)
-        sourceComponent: SidePanel {
-            page: film.loaded && !main.settingsOpen ? main.panel : ""
-            onOpened: page => main.panel = page
+        source: "SidePanel.qml"
+    }
+    Binding { target: side.item; property: "page"; value: film.loaded && !main.settingsOpen ? main.panel : ""; when: side.item }
+    Connections {
+        target: side.item
+        function onOpened(page) {
+            main.panel = page;
         }
     }
     Loader {
@@ -380,30 +383,11 @@ Item {
     Loader {
         id: films
         active: false
-        sourceComponent: FileDialog {
-            parentWindow: host
-            title: i18nc("@title:window", "Open")
-            fileMode: FileDialog.OpenFiles
-            nameFilters: [
-                i18nc("@item:inlistbox", "Videos") + " (*.mkv *.mp4 *.m4v *.mov *.avi *.webm *.ts *.m2ts *.mts *.mpg *.mpeg *.vob *.wmv *.flv *.ogv *.3gp *.m3u *.m3u8)",
-                i18nc("@item:inlistbox", "All files") + " (*)",
-            ]
-            onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
-        }
+        source: "OpenFilmsDialog.qml"
     }
     Loader {
         id: subtitles
         active: false
-        sourceComponent: FileDialog {
-            parentWindow: host
-            title: i18nc("@title:window", "Load subtitles")
-            fileMode: FileDialog.OpenFiles
-            currentFolder: host.folder(film.path)
-            nameFilters: [
-                i18nc("@item:inlistbox", "Subtitles") + " (*.srt *.ass *.ssa *.sup *.sub *.idx *.vtt *.ttml *.smi *.mks)",
-                i18nc("@item:inlistbox", "All files") + " (*)",
-            ]
-            onAccepted: film.ask({ do: "open", paths: selectedFiles.map(url => host.path(url)) })
-        }
+        source: "OpenSubtitlesDialog.qml"
     }
 }

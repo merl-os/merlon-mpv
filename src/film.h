@@ -3,8 +3,11 @@
 
 #include <QImage>
 #include <QJsonObject>
+#include <QList>
 #include <QQmlPropertyMap>
 #include <QVariantMap>
+
+#include <optional>
 
 class Director;
 
@@ -20,6 +23,8 @@ public:
     /** Called from the Director thread. */
     void tell(const QVariantMap &message);
     void show(const QImage &thumbnail);
+    /** From now on it passes on what it is told, and what it was told before. Until then nobody would hear it. */
+    void start();
     /** The last seek-bar thumbnail, for the QML image provider. */
     QImage thumbnail() const;
 
@@ -36,8 +41,10 @@ Q_SIGNALS:
 
 private:
     void receive(const QVariantMap &message);
+    void mount(const QString &path);
 
     Director *m_director = nullptr;
     QImage m_thumbnail;
+    std::optional<QList<QVariantMap>> m_held = QList<QVariantMap>();
     int m_shown = 0;
 };

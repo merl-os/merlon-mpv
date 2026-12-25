@@ -10,6 +10,8 @@
 #include <vector>
 
 bool isFilmFile(const std::filesystem::path &path);
+/** In a shared folder, of Windows or by SSH: Plasma is asked to mount it, because our FFmpeg does not know how. */
+bool isShare(const QString &path);
 bool isSubtitleFile(const QString &path);
 /** Natural case-insensitive comparison so "2" sorts before "10". */
 bool naturalLess(const QString &a, const QString &b);

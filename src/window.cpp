@@ -2,21 +2,25 @@
 #include "window.h"
 
 #include "engine/director.h"
+#include "engine/wayland.h"
 #include "film.h"
 
 #include <KUrlMimeData>
 
+#include <QBackingStore>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLocale>
 #include <QMimeData>
 #include <QPainter>
+#include <QPalette>
 #include <QQuickItem>
 #include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <qguiapplication_platform.h>
 #include <qpa/qplatformwindow_p.h>
 
 using namespace Qt::StringLiterals;
@@ -45,15 +49,20 @@ Window::Window()
     QSurfaceFormat format = requestedFormat();
     format.setAlphaBufferSize(8);
     setFormat(format);
+    setSurfaceType(QSurface::RasterSurface);
     // Its title bar goes over the film, and no decoration can do that.
     setFlags(Qt::Window | Qt::FramelessWindowHint);
     setMinimumSize({420, 260});
     connect(this, &QWindow::visibilityChanged, this, [this] {
         tellSize();
-        update();
+        // Without its corners it is the same size and yet another picture.
+        m_painted = {};
+        requestUpdate();
         Q_EMIT squareChanged();
     });
 }
+
+Window::~Window() = default;
 
 void Window::restore()
 {
@@ -121,7 +130,7 @@ void Window::showOrHide()
         m_director->placeBelow(needed ? nativeSurface(m_over) : nullptr);
     }
     // The order of the ones inside changes when this one is painted.
-    update();
+    requestUpdate();
 }
 
 bool Window::isSquare() const
@@ -132,7 +141,7 @@ bool Window::isSquare() const
 /** So that what is written gets to the text fields, accents included. */
 QObject *Window::focusObject() const
 {
-    return m_over && m_over->isVisible() ? m_over->focusObject() : QRasterWindow::focusObject();
+    return m_over && m_over->isVisible() ? m_over->focusObject() : QWindow::focusObject();
 }
 
 void Window::toggleFullScreen()
@@ -160,6 +169,17 @@ void Window::setFilmSize(const QSize &pixels)
         const QSize available = screen()->availableSize();
         m_wanted = QSizeF(pixels).scaled(width(), available.height() * 0.9, Qt::KeepAspectRatio).toSize();
         resize(m_wanted);
+    }
+}
+
+void Window::setBlack(bool black)
+{
+    const QColor colour = black ? QColor(Qt::black) : QGuiApplication::palette().color(QPalette::Window);
+    if (colour != m_colour) {
+        m_colour = colour;
+        m_pixel.reset();
+        m_painted = {};
+        requestUpdate();
     }
 }
 
@@ -286,17 +306,22 @@ bool Window::event(QEvent *event)
     case QEvent::DragEnter:
     case QEvent::DragMove:
     case QEvent::Drop:
-        return dragged(event) || QRasterWindow::event(event);
+        return dragged(event) || QWindow::event(event);
     case QEvent::Close:
         end();
         break;
+    case QEvent::Expose:
+    case QEvent::UpdateRequest:
+        paint();
+        break;
     case QEvent::DevicePixelRatioChange:
         tellSize();
+        requestUpdate();
         break;
     default:
         break;
     }
-    return QRasterWindow::event(event);
+    return QWindow::event(event);
 }
 
 bool Window::eventFilter(QObject *watched, QEvent *event)
@@ -315,25 +340,58 @@ bool Window::eventFilter(QObject *watched, QEvent *event)
             break;
         }
     }
-    return QRasterWindow::eventFilter(watched, event);
+    return QWindow::eventFilter(watched, event);
 }
 
-void Window::paintEvent(QPaintEvent *)
+/** It is of only one colour: painted again just when its size changes, and not at all if a pixel will do. */
+void Window::paint()
 {
-    QPainter painter(this);
-    painter.setCompositionMode(QPainter::CompositionMode_Source);
-    painter.fillRect(QRect(QPoint(), size()), isSquare() ? Qt::black : Qt::transparent);
-    if (!isSquare()) {
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(Qt::black);
-        painter.drawRoundedRect(QRectF(QPointF(), size()), s_radius, s_radius);
+    wl_surface *surface = isExposed() ? nativeSurface(this) : nullptr;
+    if (!surface) {
+        return;
     }
+    if (isSquare()) {
+        if (!m_pixel) {
+            m_pixel = std::make_unique<PlainPixel>(qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display(), m_colour.rgb());
+        }
+        if (m_pixel->valid()) {
+            m_pixel->fill(surface);
+            m_store.reset();
+            m_painted = {};
+            return;
+        }
+    }
+    const QSize pixels = (QSizeF(size()) * devicePixelRatio()).toSize();
+    if (m_store && m_painted == pixels) {
+        commit(surface);
+        return;
+    }
+    if (!m_store) {
+        m_store = std::make_unique<QBackingStore>(this);
+    }
+    const QRect all(QPoint(), size());
+    m_store->resize(size());
+    m_store->beginPaint(all);
+    {
+        QPainter painter(m_store->paintDevice());
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.fillRect(all, isSquare() ? m_colour : QColor(Qt::transparent));
+        if (!isSquare()) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(m_colour);
+            painter.drawRoundedRect(QRectF(all), s_radius, s_radius);
+        }
+    }
+    m_store->endPaint();
+    m_store->flush(all);
+    m_painted = pixels;
 }
 
 void Window::resizeEvent(QResizeEvent *event)
 {
-    QRasterWindow::resizeEvent(event);
+    QWindow::resizeEvent(event);
+    requestUpdate();
     // While it opens, the compositor may still be answering with the size that it had before.
     if (m_wanted.isValid() && size() != m_wanted && visibility() == Windowed) {
         QTimer::singleShot(0, this, [this, wanted = std::exchange(m_wanted, QSize())] {
