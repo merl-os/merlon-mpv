@@ -35,6 +35,7 @@ constexpr double s_faceFraction = 0.20;
 constexpr int s_maxKeyPackets = 32;
 constexpr int s_maxFallbackPackets = 96;
 constexpr size_t s_cacheLimit = 16;
+constexpr int s_threads = 4;
 
 AVPixelFormat normalizePixelFormat(AVPixelFormat fmt, bool &fullRange)
 {
@@ -248,11 +249,11 @@ private:
             avcodec_free_context(&guard.ctx);
             return guard;
         }
-        // Single-threaded, low-delay keyframe decode: zero extra worker threads and minimal DPB.
-        // The context is freed immediately after scaling so FFmpeg's internal 4K buffer pool
-        // is returned straight to the OS instead of staying resident between seeks.
-        guard.ctx->thread_count = 1;
-        guard.ctx->thread_type = 0;
+        // The slices of a frame at the same time, which a 4K Blu-ray has: it comes in less than half the time, with
+        // no more frames in memory, as there would be with one thread for each. The context is freed immediately after scaling so FFmpeg's internal 4K buffer
+        // pool is returned straight to the OS instead of staying resident between seeks.
+        guard.ctx->thread_count = s_threads;
+        guard.ctx->thread_type = FF_THREAD_SLICE;
         guard.ctx->skip_loop_filter = AVDISCARD_ALL;
         guard.ctx->skip_frame = skipMode;
         guard.ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;

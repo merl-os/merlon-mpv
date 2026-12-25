@@ -15,11 +15,11 @@ constexpr size_t s_patience = 50000;
 constexpr size_t s_kept = 300;
 constexpr uint64_t s_smallestTs = 1ULL << 20;
 
-void lookIn(const fs::path &folder, size_t depth, size_t &left, std::vector<FoundFilm> &found)
+void lookIn(const fs::path &folder, size_t depth, size_t &left, std::vector<FoundFilm> &found, const std::stop_token &stop)
 {
     std::error_code ec;
     for (const auto &entry : fs::directory_iterator(folder, ec)) {
-        if (left == 0) {
+        if (left == 0 || stop.stop_requested()) {
             return;
         }
         --left;
@@ -33,7 +33,7 @@ void lookIn(const fs::path &folder, size_t depth, size_t &left, std::vector<Foun
         const fs::file_status st = entry.symlink_status(stEc);
         if (!stEc && fs::is_directory(st)) {
             if (depth > 0 && name != "BDMV" && name != "VIDEO_TS") {
-                lookIn(path, depth - 1, left, found);
+                lookIn(path, depth - 1, left, found, stop);
             }
             continue;
         }
@@ -63,12 +63,12 @@ void lookIn(const fs::path &folder, size_t depth, size_t &left, std::vector<Foun
 }
 }
 
-std::vector<FoundFilm> scanLibrary(const std::vector<fs::path> &folders)
+std::vector<FoundFilm> scanLibrary(const std::vector<fs::path> &folders, const std::stop_token &stop)
 {
     std::vector<FoundFilm> found;
     size_t left = s_patience;
     for (const auto &folder : folders) {
-        lookIn(folder, s_depth, left, found);
+        lookIn(folder, s_depth, left, found, stop);
     }
     std::ranges::sort(found, [](const FoundFilm &a, const FoundFilm &b) {
         if (a.modifiedNs != b.modifiedNs) {
