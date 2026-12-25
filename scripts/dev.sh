@@ -16,46 +16,72 @@ in_container() {
     --network="${NETWORK}" --userns=keep-id --cap-drop=ALL \
     --security-opt=no-new-privileges:true \
     --tmpfs /tmp:rw,nosuid,nodev,size=1g -e HOME=/tmp/dev-home \
-    -e PKG_CONFIG_PATH=/workspace/build/mpv-install/lib/pkgconfig:/opt/mpv/lib/pkgconfig:/usr/lib/pkgconfig \
-    -e LD_LIBRARY_PATH=/workspace/build/mpv-install/lib:/opt/mpv/lib \
+    -e PKG_CONFIG_PATH=/workspace/build/mpv-install/lib/pkgconfig:/opt/ffmpeg/lib/pkgconfig:/usr/lib/pkgconfig \
+    -e LD_LIBRARY_PATH=/workspace/build/mpv-install/lib:/opt/ffmpeg/lib \
     -v "${ROOT}:/workspace:z" -w /workspace \
     "${IMAGE}" bash -c 'mkdir -p "$HOME" && exec "$@"' -- "$@"
 }
 
 build_image() {
-  podman build -t "${IMAGE}" -f "${ROOT}/.devcontainer/Containerfile" "${ROOT}"
+  podman build -t "${IMAGE}" --label "recipe=$(recipe)" -f "${ROOT}/.devcontainer/Containerfile" "${ROOT}"
 }
 
+# What the image is made with, without the comments.
+recipe() {
+  grep -v '^#' "${ROOT}/.devcontainer/Containerfile" | sha256sum | cut -c1-16
+}
+
+# Of everything that libmpv is made with: the patches and the commits of the image, and how it is built.
 patches_hash() {
-  { echo "mpv-vk-v2"; sha256sum "${ROOT}"/patches/mpv/*.patch; } | sha256sum | awk '{print $1}'
+  { echo "mpv-vk-v3"; cat "${ROOT}"/patches/*/*.patch; recipe; } | sha256sum | awk '{print $1}'
 }
 
-# Builds our patched libmpv (vo=gpu-next over Vulkan + Wayland subsurface embed API) from /src/mpv.
+# Our libplacebo and libmpv (vo=gpu-next over Vulkan + Wayland subsurface embed API), from the sources in $1 with
+# patches/, in $2. A patch that does not fit any more stops here, even if patch could find it another place.
+make_mpv() {
+  in_container bash -c '
+    set -euo pipefail
+    from="$1" to="$2" prefix="/workspace/$2/mpv-install"
+    export PKG_CONFIG_PATH="${prefix}/lib/pkgconfig:/opt/ffmpeg/lib/pkgconfig:/usr/lib/pkgconfig"
+    rm -rf "${to}"/{mpv,libplacebo}-{src,build} "${prefix}"
+    for name in libplacebo mpv; do
+      mkdir -p "${to}/${name}-src"
+      tar -C "${from}/${name}" --exclude=.git -cf - . | tar -C "${to}/${name}-src" -xf -
+      for p in "patches/${name}"/*.patch; do
+        patch -d "${to}/${name}-src" -p1 --fuzz=0 --silent < "${p}" || { echo "${p} does not fit" >&2; exit 1; }
+      done
+    done
+    meson setup "${to}/libplacebo-build" "${to}/libplacebo-src" \
+      --prefix="${prefix}" --libdir=lib --buildtype=release \
+      -Ddemos=false -Dtests=false -Dvulkan=enabled -Dopengl=disabled -Dlcms=enabled
+    meson install -C "${to}/libplacebo-build" >/dev/null
+    meson setup "${to}/mpv-build" "${to}/mpv-src" \
+      --prefix="${prefix}" --libdir=lib --buildtype=release -Db_ndebug=false \
+      -Dlibmpv=true -Dcplayer=true -Dgl=disabled -Degl-wayland=disabled -Dvulkan=enabled -Dwayland=enabled \
+      -Dx11=disabled -Dlibavdevice=disabled -Ddvbin=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled \
+      -Dpipewire=enabled -Dmanpage-build=disabled
+    meson install -C "${to}/mpv-build" >/dev/null
+  ' -- "$1" "$2"
+}
+
 build_mpv() {
   local hash stamp="${ROOT}/build/mpv-install/.stamp"
   hash="$(patches_hash)"
   if [[ -f "${stamp}" && "$(cat "${stamp}")" == "${hash}" && -e "${ROOT}/build/mpv-install/lib/libmpv.so.2" ]]; then
     return 0
   fi
-  in_container bash -c '
-    set -euo pipefail
-    rm -rf build/mpv-src build/mpv-build build/mpv-install
-    mkdir -p build/mpv-src
-    tar -C /src/mpv --exclude=.git -cf - . | tar -C build/mpv-src -xf -
-    for p in patches/mpv/*.patch; do
-      patch -d build/mpv-src -p1 --silent < "${p}"
-    done
-    meson setup build/mpv-build build/mpv-src \
-      --prefix=/workspace/build/mpv-install --libdir=lib --buildtype=release -Db_ndebug=false \
-      -Dlibmpv=true -Dcplayer=true -Dgl=disabled -Degl-wayland=disabled -Dvulkan=enabled -Dwayland=enabled \
-      -Dx11=disabled -Dlibavdevice=disabled -Ddvbin=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled \
-      -Dpipewire=enabled -Dmanpage-build=disabled
-    meson install -C build/mpv-build >/dev/null
-  '
+  # CMake remembers where libmpv and FFmpeg were.
+  rm -rf "${ROOT}"/build/{CMakeCache.txt,CMakeFiles,build.ninja}
+  make_mpv /src build
   echo "${hash}" >"${stamp}"
 }
 
 build() {
+  podman image exists "${IMAGE}" || build_image
+  if [[ "$(podman image inspect --format '{{index .Labels "recipe"}}' "${IMAGE}")" != "$(recipe)" ]]; then
+    echo "The image is not that of .devcontainer/Containerfile any more: scripts/dev.sh image" >&2
+    exit 1
+  fi
   build_mpv
   in_container bash -c '
     set -e
@@ -64,6 +90,44 @@ build() {
     # sandbox.sh uses it on the host, which may not have it.
     [[ -e build/tools/dbus-daemon ]] || install -D /usr/bin/dbus-daemon build/tools/dbus-daemon'
   runtime
+}
+
+# Whether patches/ will still do with the mpv and libplacebo of today: they must fit without help, and build. It
+# changes nothing of what the player is built with. Also tells what there is newer than the versions of the image.
+upstream() {
+  local name url pinned failed=0 at="${ROOT}/build/upstream"
+  pinned() { sed -n "s/^ARG $1=//p" "${ROOT}/.devcontainer/Containerfile"; }
+  rm -rf "${at}" && mkdir -p "${at}"
+  git clone -q --filter=blob:none https://github.com/mpv-player/mpv.git "${at}/mpv" &
+  git clone -q --filter=blob:none --recurse-submodules --shallow-submodules \
+    https://code.videolan.org/videolan/libplacebo.git "${at}/libplacebo" &
+  wait
+  for name in libplacebo mpv; do
+    pinned="$(pinned "${name^^}")"
+    echo "${name}: $(git -C "${at}/${name}" rev-list --count "${pinned}..HEAD") commits since ${pinned:0:12}," \
+      "now $(git -C "${at}/${name}" log -1 --format='%h of %cs')"
+    for patch in "${ROOT}/patches/${name}"/*.patch; do
+      # Each on top of the one before. Without fuzz, as in the build.
+      if git -C "${at}/${name}" apply --index "${patch}"; then
+        echo "  fits      ${patch##*/}"
+      else
+        echo "  DOES NOT  ${patch##*/}"
+        failed=1
+      fi
+    done
+    git -C "${at}/${name}" reset -q --hard
+  done
+  url=https://github.com/FFmpeg/FFmpeg.git
+  echo "FFmpeg: $(pinned FFMPEG), the last one is $(git ls-remote --tags --refs "${url}" 'n[0-9]*' |
+    sed 's,.*/,,' | grep -vE 'dev|rc' | sort -V | tail -1)"
+  ((failed == 0)) || return 1
+  if make_mpv build/upstream build/upstream/build >"${at}/log" 2>&1; then
+    echo "They build."
+  else
+    tail -30 "${at}/log"
+    echo "They fit, but DO NOT BUILD: build/upstream/log"
+    return 1
+  fi
 }
 
 # mpv and FFmpeg are not those of the system: they go next to the program, with whatever the host lacks.
@@ -101,17 +165,20 @@ shift || true
 case "${cmd}" in
   image) build_image ;;
   build) build ;;
-  test)  build && in_container ctest --test-dir build --output-on-failure "$@" ;;
+  upstream) upstream ;;
+  # Never "build && ...": there bash forgets about -e, and what is tested is what was built before.
+  test)  build; in_container ctest --test-dir build --output-on-failure "$@" ;;
   lint)  in_container bash -c 'clang-format --dry-run --Werror src/*.cpp src/*.h src/engine/*.cpp src/engine/*.h tests/*.cpp tools/poke/*.cpp' ;;
   format) in_container bash -c 'clang-format -i src/*.cpp src/*.h src/engine/*.cpp src/engine/*.h tests/*.cpp tools/poke/*.cpp' ;;
-  run)   build && exec "${BIN}" "$@" ;;
+  run)   build; exec "${BIN}" "$@" ;;
   install|uninstall)
     # The container cannot see $HOME: it leaves the files in build/stage and they are copied from here.
     prefix="${1:-${HOME}/.local}"
     build
     in_container bash -c '
       rm -rf build/stage && cmake --install build --strip --prefix /workspace/build/stage >/dev/null
-      mkdir -p build/stage/lib64/mediaplayer && cp build/runtime/*.so* build/stage/lib64/mediaplayer/'
+      mkdir -p build/stage/lib64/mediaplayer && cp build/runtime/*.so* build/stage/lib64/mediaplayer/
+      scripts/licences.sh build/stage/lib64/mediaplayer build/stage/share/licenses/mediaplayer'
     (cd "${ROOT}/build/stage" && find . ! -type d -printf '%P\n') | while read -r file; do
       if [[ "${cmd}" == install ]]; then
         # Out of the way first: writing over a library in use would bring down whoever has it open.
@@ -156,12 +223,14 @@ case "${cmd}" in
       --define "mpv_commit $(commit MPV)" --define "libplacebo_commit $(commit LIBPLACEBO)" packaging/mediaplayer.spec
     find "${top}/RPMS" "${top}/SRPMS" -name '*.rpm' ;;
   shell) in_container /bin/bash ;;
-  exec)  in_container "$@" ;;
+  # With the programs of the image and their libraries: the ffmpeg that makes the films of the tests is not ours.
+  exec)  in_container env -u LD_LIBRARY_PATH "$@" ;;
   *)
     cat <<EOF
 Usage: scripts/dev.sh <command>
   image                   Build the devcontainer image (needs the network)
   build                   Build patched mpv and the player in the container
+  upstream                Whether patches/ still fit the mpv and libplacebo of today, and build (needs the network)
   test [ctest args]       Run the unit and translation tests
   lint | format           Check or apply clang-format style
   run [film]              Build and open the player on the host

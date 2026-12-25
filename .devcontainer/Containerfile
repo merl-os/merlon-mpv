@@ -30,7 +30,7 @@ RUN dnf install -y --setopt=install_weak_deps=False distribution-gpg-keys \
         qt6-qtbase-private-devel \
     && dnf clean all
 
-# Upstream mpv + libplacebo pinned commits; patches/mpv/*.patch adds Wayland Vulkan subsurface embedding.
+# Upstream mpv and libplacebo at pinned commits. scripts/dev.sh builds them with patches/.
 ARG LIBPLACEBO=aaafef9d3f42daadb89511a04a83f6355443abae
 ARG MPV=af4a2cd74959d5f734f3d772dae7362c661cf740
 ARG NVCODEC=n13.0.19.1
@@ -42,19 +42,26 @@ RUN set -e; mkdir /src; cd /src; \
     git -C mpv checkout -q "${MPV}"; \
     git clone -q --depth 1 --branch "${NVCODEC}" https://github.com/FFmpeg/nv-codec-headers.git; \
     make -s -C nv-codec-headers install PREFIX=/usr
-COPY patches/mpv /src/patches/mpv
-RUN set -e; cd /src; export PKG_CONFIG_PATH=/opt/mpv/lib/pkgconfig:/usr/lib/pkgconfig; \
-    meson setup lp-build libplacebo --prefix=/opt/mpv --libdir=lib --buildtype=release \
-        -Ddemos=false -Dtests=false -Dvulkan=enabled -Dopengl=disabled -Dlcms=enabled; \
-    meson install -C lp-build; \
-    cp -a mpv mpv-patched; \
-    for p in /src/patches/mpv/*.patch; do patch -d mpv-patched -p1 --silent < "${p}"; done; \
-    meson setup mpv-build mpv-patched --prefix=/opt/mpv --libdir=lib --buildtype=release -Db_ndebug=false \
-        -Dlibmpv=true -Dcplayer=true -Dgl=disabled -Degl-wayland=disabled -Dvulkan=enabled -Dwayland=enabled \
-        -Dx11=disabled -Dlibavdevice=disabled -Ddvbin=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled \
-        -Dpipewire=enabled -Dmanpage-build=disabled; \
-    meson install -C mpv-build; \
-    rm -rf lp-build mpv-build mpv-patched
+
+# Our FFmpeg: upstream, without changes, and only with what a player uses. That of the distributions is linked to
+# everything there is (encoders, Samba, speech, OCR...): some 250 libraries more, that take longer to load than Qt.
+# The one of RPM Fusion stays in /usr for the films of the tests.
+ARG FFMPEG=n9.0.3
+RUN dnf install -y --setopt=install_weak_deps=False nasm make openssl-devel libdav1d-devel zvbi-devel libxml2-devel \
+        zlib-devel bzip2-devel xz-devel \
+    && dnf clean all
+RUN set -e; cd /src; \
+    git clone -q --depth 1 --branch "${FFMPEG}" https://github.com/FFmpeg/FFmpeg.git ffmpeg; \
+    mkdir ffmpeg-build; cd ffmpeg-build; \
+    PKG_CONFIG_PATH=/usr/lib/pkgconfig ../ffmpeg/configure --prefix=/opt/ffmpeg \
+        --enable-shared --disable-static --enable-gpl --enable-version3 --disable-debug --disable-doc --disable-programs \
+        --disable-avdevice --disable-autodetect --disable-encoders \
+        --enable-encoder=png,mjpeg,ac3,eac3,dca,aac,flac,ass,subrip,ffv1,pcm_s16le,pcm_s24le \
+        --enable-zlib --enable-bzlib --enable-lzma --enable-openssl --enable-libxml2 --enable-libdav1d --enable-libzvbi \
+        --enable-libdrm --enable-vaapi --enable-vulkan --enable-ffnvcodec --enable-cuda --enable-cuvid --enable-nvdec \
+        --extra-ldflags="-Wl,-z,relro -Wl,-z,now -Wl,-z,pack-relative-relocs -Wl,--as-needed"; \
+    make -s -j"$(nproc)"; make -s install; \
+    cd ..; rm -rf ffmpeg-build ffmpeg/.git
 
 WORKDIR /workspace
 CMD ["/bin/bash"]
