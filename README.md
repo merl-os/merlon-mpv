@@ -43,9 +43,8 @@ KDE Frameworks 6.
 - **Daily use.** It goes on where you left off, shows a picture of each moment over the seek bar, follows the
   films of the folder, stays on top, takes pictures of the film, obeys the media keys and the Plasma widget,
   and keeps the screen on while there is a film.
-- **Light.** With the package, on the computer it is developed on, the window is there in 0.27 s and a 4K HDR film plays
-  in 0.78 s, with 322 MiB of memory: 100 are its own, and the rest libraries and the driver of the graphics card. With
-  `scripts/dev.sh install`, whose FFmpeg is smaller, 0.15 s, 0.71 s and 293 MiB.
+- **Light.** On the computer it is developed on, a 4K HDR film moves about a second after launching it, with 326 MiB of
+  memory. [Compared with six other players](docs/comparison.md), only VLC starts sooner, with almost four times the memory.
 - **Shared folders.** Films in those of Windows (`smb://`) and by SSH (`sftp://`), through `kio-fuse`.
 - **Settings**, in a page and in a file that can also be written by hand
   (`~/.config/mediaplayer/settings.toml`), where any option of mpv fits under `[mpv]`.
