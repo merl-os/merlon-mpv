@@ -62,7 +62,7 @@ Es lo que separa un reproductor bonito de uno fiel.
 | **D.** Render API (`MPV_RENDER_API_TYPE_OPENGL`) en una subsuperficie propia | Completo vía `ColorSurface` propia, pero solo OpenGL/EGL | Integrada | Superada por la E |
 | **E.** **`vo=gpu-next` sobre Vulkan gestionando su propia `wl_subsurface`** | Completo, nativo en mpv/libplacebo | Integrada | **Elegida y probada** |
 
-Con la E, KWin recibe el vídeo directamente de `libplacebo` sobre Vulkan (`R16G16B16A16_SFLOAT` / `A2B10G10R10_UNORM`)
+Con la E, KWin recibe el vídeo directamente de `libplacebo` sobre Vulkan (`A2B10G10R10_UNORM`)
 con su descripción de color `wp-color-management-v1` y la interfaz aparte, en sRGB. Los controles no tocan los píxeles
 de la película y, cuando se ocultan, su superficie desaparece.
 
@@ -88,8 +88,8 @@ de la película y, cuando se ocultan, su superficie desaparece.
   ~400–500 ms y la RAM (`VmRSS`) queda en ~357–383 MiB (~72–94 MiB de heap privado `RssAnon`) en códecs por
   Vulkan y ~360–480 MiB en fallback CPU (AV1 10-bit HDR y H.264 High 10 bajan en 210–340 MiB frente al sondeo
   CUDA + 16 hilos por defecto), con `vsyncJitter` de 6 µs y 0 fotogramas fuera de cadencia.
-- **Mejor precisión HDR:** 0,88 niveles de 1023 en carta PQ 4K (frente a 0,95–1,01 anterior), entregando 16 bits en
-  coma flotante sin tramado adicional a KWin.
+- **Mejor precisión HDR:** 0,65 niveles de 1023 en carta PQ 4K (frente a 0,95–1,01 anterior), entregando a KWin 10 bits
+  con tramado.
 - **Un solo lenguaje (C++20 + Qt 6 + QML):** se elimina por completo Rust, Cargo, `bindgen`, `clang-devel`, el
   vendoring de crates y la frontera FFI/JSON, manteniendo el 100 % de las pruebas y la interfaz QML intacta.
 
@@ -104,7 +104,9 @@ de la película y, cuando se ocultan, su superficie desaparece.
 - **`target-colorspace-hint-mode=source`:** conserva los primarios de masterizado, `max_cll` y `max_fall` de la
   película mientras `target-trc`, `target-prim` y `target-peak` controlan la salida.
 - **mpv pierde hasta medio nivel de 10 bits por paso intermedio en fp16** porque NVIDIA trunca en vez de redondear.
-  Al ampliar a 4K, 0,88 niveles en HDR y 1,39 en SDR (con redondeo duro a PPM de 10 bits en la captura de prueba).
+  Con la superficie final también en fp16 y sin tramado, al ampliar a 4K eran 0,88 niveles en HDR y 1,39 en SDR. Con
+  la superficie en 10 bits (`0002` de mpv y de libplacebo) hay tramado y quedan **0,65 y 1,06**, y ahorra 96 MiB de
+  memoria de vídeo a pantalla completa en 4K. Quedan 2 bits de alfa para el borde de las esquinas: no se nota.
 - **Una pantalla completa con escala del 170 % no mide lo que parece:** 1271 × 1,7 da 2161 líneas y hay 2160. El
   tamaño se toma del modo de la pantalla.
 - **Las películas se cargan en pausa** y arrancan al verse el primer fotograma, para no perder fotogramas mientras se
@@ -131,12 +133,46 @@ carta gris que llega a 1000 nits:
 Sin medir se aprovecha toda la pantalla, pero depende de lo que diga la película de sí misma. **Decidido:** de serie,
 `spline` midiendo cada escena, y las demás como opción.
 
+### Arranque
+
+Medianas de tres, película 4K HDR en este equipo, sesión aislada:
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| Se ve la ventana | 526 ms | 148 ms |
+| La película se mueve | 1570 ms | 624 ms |
+| CPU gastada a los 2,4 s | 1860 ms | 870 ms |
+| Inicio, con contenido | 580 ms | 380 ms |
+
+Lo que más costaba:
+
+- **Crear las 27 colas de Vulkan de NVIDIA (600 ms).** libplacebo las creaba todas y usa una por familia.
+- **La interfaz antes que la película.** Ahora se pide la película y se enseña la ventana, y después se carga el QML.
+- **El FFmpeg de RPM Fusion,** que arrastra unas 200 bibliotecas (codificadores, Samba, voz…). El nuestro es el
+  original sin tocar, solo con lo que usa un reproductor.
+- **Mesa y LLVM,** que EGL y Vulkan cargan «por si acaso» aunque solo haya una NVIDIA.
+
 ### Memoria y espacio en disco
+
+Residente (`VmRSS`), con las cachés vacías:
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| Inicio, con carátulas | 327 MiB | 254 MiB |
+| 1080p | 546 MiB | 378 MiB |
+| 4K HDR a pantalla completa | 638 MiB | 417 MiB |
+| AV1 por CPU | 669 MiB | 510 MiB |
+| Al cerrar la película | 390 MiB | 309 MiB |
+
+Con los sombreadores ya guardados, que es siempre menos la primera vez, una 4K HDR son **280–295 MiB, 93 propios** (antes, 425–440 y 130).
+Los ~140 de más de la primera vez son el compilador de sombreadores. Quedan 34 MiB de tablas de movimiento de HEVC que
+FFmpeg reserva aunque decodifique la gráfica: quitarlos obligaría a modificar FFmpeg, y no compensa mantenerlo.
+Soltar los gráficos de la interfaz oculta ahorraba 7 MiB y los controles tardaban 111 ms en salir en vez de 38: no.
 
 - `Memory::setUp()` (`mallopt` con 4 arenas y umbral `mmap` de 256 KiB) se ejecuta al inicio de `main()` antes de
   crear hilos de Qt o drivers, y `malloc_trim(0)` devuelve arenas liberadas.
 - **Miniaturas en la barra y carátulas (`src/engine/thumbnails.cpp`):** decodificación directa de un único fotograma
-  clave en CPU con `libavformat`/`libavcodec`/`libswscale` (1 hilo, sin segunda instancia de `libmpv`, descartando
+  clave en CPU con `libavformat`/`libavcodec`/`libswscale` (4 hilos por franjas: 160 ms en 4K en vez de 380; sin segunda instancia de `libmpv`, descartando
   pistas de audio/subtítulos, liberando el `AVCodecContext` y su pool DPB 4K al instante tras escalar a 400×300, con
   caché LRU de 16 miniaturas y cierre a los 5 s). Barrer toda la barra en 4K HDR solo añade **~2,5 MB** de `RssAnon`
   (y 0 hilos extra), frente a los +340–1500 MB de la segunda instancia de `libmpv`.
@@ -145,6 +181,19 @@ Sin medir se aprovecha toda la pantalla, pero depende de lo que diga la películ
 - **Bibliotecas locales:** `scripts/dev.sh` excluye todas las librerías ya presentes en `/usr/lib64` (incluidas
   Samba, PulseAudio y JACK), desactiva `libavdevice` y `dvbin`, y hace `strip` de `libmpv` y `libplacebo` (77 → 13
   bibliotecas en `~/.local/lib64/mediaplayer/`).
+
+### Licencias y parches
+
+- **FFmpeg va sin modificar,** en GPLv3 o posterior y sin nada `nonfree`. `scripts/licences.sh` instala las licencias
+  de todo lo que acompaña al reproductor y `LIBRARIES.txt`, con versiones, opciones y dónde está el código.
+- **Versiones nuevas:** cada lunes `.github/workflows/updates.yml` mira si hay de mpv, libplacebo, FFmpeg o las cabeceras
+  de NVIDIA (`scripts/update.sh`), compila, prueba y abre una PR con un paquete de prueba (`scripts/propose.sh`). Si un
+  parche no encaja, retiene solo esa biblioteca y avisa. Lo de Fedora (Qt, KDE, libass, dav1d…) es siempre lo último al
+  compilar, y las acciones de GitHub las lleva Dependabot. La fidelidad y los códecs se pasan aquí antes de aceptarla.
+- El RPM no lleva FFmpeg: H.264 y HEVC tienen patentes en algunos países, y distribuirlos es otra decisión.
+- **Parches pequeños y uno por asunto,** aplicados sin holgura. `scripts/dev.sh upstream` prueba cada semana en GitHub que
+  encajan y compilan con lo último de mpv y libplacebo. Los dos de libplacebo no dependen del reproductor y se
+  podrían proponer allí; el de la subsuperficie es el grande y el que habrá que vigilar.
 
 ### SDR
 
@@ -238,12 +287,12 @@ de fidelidad lo dirá.
 - [x] `vo=gpu-next` (`waylandvk`) dibuja en su propia `wl_subsurface` con `nvdec` y sin copias, y la interfaz QML
       se ve encima con esquinas redondeadas.
 - [x] `wp-color-management-v1` entrega PQ/BT.2020 (con primarios de masterizado y luminancias de la película) y
-      SDR intacto en 16 bits float / 10 bits.
-- [x] Carta 10 bits en 4K (`scripts/fidelity.sh`): **0,88 niveles de 1023** en HDR y **1,39 niveles de 1023** en SDR.
+      SDR intacto en 10 bits.
+- [x] Carta 10 bits en 4K (`scripts/fidelity.sh`): **0,65 niveles de 1023** en HDR y **1,06** en SDR.
 - [x] Cadencia en 4K HDR a 24 fps en KWin aislado a 60 Hz (`scripts/fidelity.sh`): 239 fotogramas, **0 fuera de
       cadencia, 0 huecos**, pulldown exacto `{'2': 119, '3': 120}`, tanto sin controles como con controles visibles.
 - [x] Consumo en 4K HDR (RTX 2080 Ti): **5,4 % de un núcleo de CPU** con `hwdec=vulkan` (`vsyncJitter` de 6 µs,
-      0 fotogramas perdidos, ~181 MB `RssAnon` / ~520 MB `VmRSS`, +2,5 MB al barrer miniaturas 4K); 0,3 ms/fotograma
+      0 fotogramas perdidos; la memoria, en el apartado 3); 0,3 ms/fotograma
       en GPU en 1080p.
 - [x] Motor completo migrado de Rust a C++20 + Qt 6 (incluidos `tools/poke` y las pruebas unitarias y de traducción).
 - [x] Con los controles ocultos, KWin sigue componiendo el vídeo (0 directos). En NVIDIA con HDR hay
@@ -256,7 +305,9 @@ Lo de la pantalla real se repite con `scripts/real-screen.sh`: dura un minuto, e
 - [x] Subtítulos y pistas de audio completos. Recordar la posición, MPRIS y no suspender.
 - [x] Ajustes (los de imagen, en el apartado 3) y traducción.
 - [x] RPM (sin dependencias de Rust/Cargo/EGL, aplicando `patches/mpv/`), probado sin instalarlo en el equipo.
-- [ ] CI: escrita como la de los hermanos, pero sin estrenar. El repositorio aún no está en GitHub.
+- [x] CI en GitHub, como la de los hermanos.
+- [ ] Bot semanal de versiones: escrito y ensayado aquí; se estrena al llegar a `main`, y necesita que el repositorio
+      permita a las Actions crear PR.
 - [x] Soltar archivos desde Dolphin, «siempre visible» y cambiar teclas: probados en la sesión aislada.
 - [ ] Usarlo a diario. El receptor con Dolby y DTS está sin probar.
 
@@ -280,7 +331,7 @@ Hecha cuando cada veredicto tenga una prueba que lo provoque.
 ## 7. Cómo se prueba
 
 - **Color:** patrones con valores conocidos (barras, rampas, picos de 100 a 10 000 nits) y `scripts/fidelity.sh`
-  (carta PQ y carta SDR a 4K con tolerancia ≤ 1,5 niveles de 1023).
+  (carta PQ y carta SDR a 4K con tolerancia ≤ 1,2 niveles de 1023).
 - **Cadencia:** `scripts/fidelity.sh` en KWin aislado a 4K 60 Hz, con y sin controles.
 - **Códecs, HDR/HLG/SDR y memoria:** `scripts/codecs.sh` (16 casos sobre 12 vídeos: H.264 8/10 bits/retrato 90°/1080i,
   HEVC 8 bits/HDR10/HLG, VP9 8/10 bits HDR, AV1 8/10 bits HDR, MPEG-2 PAL anamórfico BT.601, ASS y audio
@@ -298,7 +349,7 @@ Las dos primeras están hechas según la recomendación, y se pueden cambiar.
 
 | Pregunta | Recomendación |
 | --- | --- |
-| ¿RPM o Flatpak? | **RPM** con nuestro libmpv parcheado y libplacebo dentro, en carpeta propia, y el FFmpeg del sistema más `libavcodec-freeworld`, de RPM Fusion, que le añade H.264 y HEVC. Igual que los hermanos y listo para la imagen. El parche se mantiene publicado en `patches/mpv/` |
+| ¿RPM o Flatpak? | **RPM** con nuestro libmpv parcheado y libplacebo dentro, en carpeta propia, y el FFmpeg del sistema más `libavcodec-freeworld`, de RPM Fusion, que le añade H.264 y HEVC. Igual que los hermanos y listo para la imagen. Los parches se mantienen publicados en `patches/` |
 | ¿Nombre? | «Reproductor multimedia», como en Windows, y `mediaplayer` el programa |
 | ¿Cambiar solo el HDR y los Hz? | Preguntar la primera vez y recordarlo. No proponer el HDR si la pantalla no gana casi nada, como la Dell |
 
