@@ -10,28 +10,45 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 include(FeatureSummary)
+include(CTest)
 
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui GuiPrivate Qml Quick QuickControls2 Widgets)
 find_package(KF6 6.18 REQUIRED COMPONENTS CoreAddons Crash DBusAddons I18n IconThemes Kirigami WindowSystem)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(Libraries REQUIRED IMPORTED_TARGET mpv>=2.7 wayland-client wayland-egl egl)
+pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv>=2.7)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libswscale libavutil)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0004 NEW)
 
 add_definitions(-DTRANSLATION_DOMAIN="mediaplayer")
 
-# The engine is Rust, and Cargo knows by itself when there is something to compile.
-set(ENGINE ${CMAKE_BINARY_DIR}/cargo/release/libengine.a)
-add_custom_target(engine_build
-    COMMAND cargo build --release --locked --offline --quiet --package engine --target-dir ${CMAKE_BINARY_DIR}/cargo
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    BYPRODUCTS ${ENGINE}
-    USES_TERMINAL)
-add_library(engine INTERFACE)
-add_dependencies(engine engine_build)
-target_include_directories(engine INTERFACE engine/include)
-target_link_libraries(engine INTERFACE ${ENGINE} PkgConfig::Libraries)
+# Helper to generate Wayland client protocol C headers and sources at build time.
+function(add_wayland_protocol target xml_file basename)
+    set(out_dir "${CMAKE_CURRENT_BINARY_DIR}/protocols")
+    file(MAKE_DIRECTORY "${out_dir}")
+    set(hdr "${out_dir}/${basename}-client-protocol.h")
+    set(src "${out_dir}/${basename}-protocol.c")
+    add_custom_command(
+        OUTPUT "${hdr}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${xml_file}" "${hdr}"
+        DEPENDS "${xml_file}"
+        COMMENT "Generating Wayland header ${basename}-client-protocol.h"
+    )
+    add_custom_command(
+        OUTPUT "${src}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${xml_file}" "${src}"
+        DEPENDS "${xml_file}"
+        COMMENT "Generating Wayland source ${basename}-protocol.c"
+    )
+    target_sources(${target} PRIVATE "${src}" "${hdr}")
+    target_include_directories(${target} PRIVATE "${out_dir}")
+endfunction()
 
 # What it opens, for the desktop file and for MPRIS. Some have two names: the old one is still in use.
 set(MIME_TYPES
@@ -41,6 +58,29 @@ set(MIME_TYPES
     video/x-ogm+ogg)
 
 add_subdirectory(src)
+
+if(BUILD_TESTING)
+    add_executable(test_engine tests/test_engine.cpp)
+    target_compile_definitions(test_engine PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_include_directories(test_engine PRIVATE src)
+    target_link_libraries(test_engine PRIVATE mediaplayer_engine Qt6::Core Qt6::Gui)
+    set_target_properties(test_engine PROPERTIES
+        BUILD_RPATH "$ORIGIN/../runtime"
+        BUILD_RPATH_USE_ORIGIN ON)
+    target_link_options(test_engine PRIVATE -Wl,--disable-new-dtags)
+    add_test(NAME engine_and_translations COMMAND test_engine)
+
+    add_executable(poke tools/poke/main.cpp)
+    add_wayland_protocol(poke "${CMAKE_SOURCE_DIR}/protocols/fake-input.xml" fake-input)
+    add_wayland_protocol(poke "${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml" xdg-shell)
+    add_wayland_protocol(poke "${CMAKE_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml" wlr-layer-shell-unstable-v1)
+    add_wayland_protocol(poke "${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml" viewporter)
+    add_wayland_protocol(poke "${WAYLAND_PROTOCOLS_DIR}/staging/single-pixel-buffer/single-pixel-buffer-v1.xml" single-pixel-buffer-v1)
+    add_wayland_protocol(poke "${WAYLAND_PROTOCOLS_DIR}/staging/ext-idle-notify/ext-idle-notify-v1.xml" ext-idle-notify-v1)
+    target_link_libraries(poke PRIVATE PkgConfig::WAYLAND_CLIENT)
+    set_target_properties(poke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools")
+endif()
+
 ki18n_install(po)
 # KWin only lets a program keep its window on top if its file says so with its whole path.
 configure_file(data/mediaplayer.desktop.in mediaplayer.desktop @ONLY)

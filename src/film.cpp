@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "film.h"
 
-#include "engine.h"
-
-#include <QJsonDocument>
+#include "engine/director.h"
 
 using namespace Qt::StringLiterals;
-
-void ask(Engine *engine, const QJsonObject &request)
-{
-    engine_ask(engine, QJsonDocument(request).toJson(QJsonDocument::Compact).constData());
-}
 
 Film::Film(QObject *parent)
     : QQmlPropertyMap(this, parent)
 {
-    // QML does not find out about those that appear later.
+    // QML does not find out about keys that appear later.
     const QVariantMap empty;
     const QVariantList none;
     const QVariantMap start = {
@@ -39,6 +32,7 @@ Film::Film(QObject *parent)
         {u"gamma"_s, 0},
         {u"hue"_s, 0},
         {u"hwdecCurrent"_s, {}},
+        {u"library"_s, empty},
         {u"loaded"_s, false},
         {u"loopFile"_s, u"no"_s},
         {u"mediaTitle"_s, QString()},
@@ -46,6 +40,7 @@ Film::Film(QObject *parent)
         {u"mute"_s, false},
         {u"output"_s, empty},
         {u"panscan"_s, 0.0},
+        {u"passthroughRefused"_s, false},
         {u"path"_s, QString()},
         {u"pause"_s, false},
         {u"pausedForCache"_s, false},
@@ -76,12 +71,12 @@ Film::Film(QObject *parent)
     }
 }
 
-void Film::setEngine(Engine *engine)
+void Film::setDirector(Director *director)
 {
-    m_engine = engine;
+    m_director = director;
 }
 
-void Film::tell(const QByteArray &message)
+void Film::tell(const QVariantMap &message)
 {
     QMetaObject::invokeMethod(
         this,
@@ -108,9 +103,8 @@ QImage Film::thumbnail() const
     return m_thumbnail;
 }
 
-void Film::receive(const QByteArray &message)
+void Film::receive(const QVariantMap &told)
 {
-    const QVariantMap told = QJsonDocument::fromJson(message).object().toVariantMap();
     if (told.contains(u"event"_s)) {
         Q_EMIT happened(told);
         return;
@@ -119,7 +113,7 @@ void Film::receive(const QByteArray &message)
         if (!contains(it.key())) {
             qWarning("%s: QML does not know it", qPrintable(it.key()));
         }
-        // Lists have to be lists, even if there is nothing now.
+        // Lists have to stay lists, even if there is nothing now.
         const QVariant now = value(it.key());
         const bool list = now.typeId() == QMetaType::QVariantList;
         insert(it.key(), it->isNull() && list ? QVariant(QVariantList()) : it.value());
@@ -129,8 +123,8 @@ void Film::receive(const QByteArray &message)
 
 void Film::ask(const QJsonObject &request)
 {
-    if (m_engine) {
-        ::ask(m_engine, request);
+    if (m_director) {
+        m_director->ask(request);
     }
 }
 
