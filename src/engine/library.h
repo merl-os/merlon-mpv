@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <stop_token>
 #include <vector>
 
 struct FoundFilm {
@@ -15,5 +16,5 @@ struct FoundFilm {
     bool operator==(const FoundFilm &) const = default;
 };
 
-/** Recursively scans video folders for films, newest first. */
-std::vector<FoundFilm> scanLibrary(const std::vector<std::filesystem::path> &folders);
+/** Recursively scans video folders for films, newest first. Told to stop, it gives what it had. */
+std::vector<FoundFilm> scanLibrary(const std::vector<std::filesystem::path> &folders, const std::stop_token &stop = {});
