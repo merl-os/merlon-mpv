@@ -1,151 +1,170 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Templates as T
+import QtQuick.Dialogs
 
-/** What there is without a film: the last ones, and how to open another. */
+/** What there is without a film: the last ones, those of the folders, and how to open another. */
 Page {
     id: page
 
-    maximumWidth: 1040
+    readonly property var library: film.library
+    readonly property var folders: library.folders ?? []
+    readonly property var films: library.films ?? []
+
+    maximumWidth: 1240
 
     Column {
         width: parent.width
-        spacing: 24
+        spacing: 26
 
-        Label {
-            text: i18nc("@title", "Home")
-            font.pointSize: Look.font.pointSize * 2
-            font.weight: Font.DemiBold
-        }
-        Row {
-            spacing: 8
-            PushButton {
-                highlighted: true
-                text: i18nc("@action:button", "Open files…")
-                onClicked: Actions.perform("open")
-            }
-            PushButton {
-                text: i18nc("@action:button", "Open an address…")
-                onClicked: Actions.perform("open-address")
-            }
-        }
-        Label {
-            width: parent.width
-            visible: film.recent.length === 0
-            dim: true
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-            text: i18nc("@info", "Or drop a video here. What you see will stay on this page, to go on where you left it.")
-        }
         Item {
             width: parent.width
-            height: 24
-            visible: film.recent.length > 0
+            height: Math.max(name.height, open.height)
             Label {
+                id: name
                 anchors.verticalCenter: parent.verticalCenter
-                font.pointSize: Look.font.pointSize * 1.3
+                font.pointSize: Look.font.pointSize * 2
                 font.weight: Font.DemiBold
-                text: i18nc("@title", "Recent")
+                text: i18nc("@title", "Home")
             }
-            LinkButton {
+            Row {
+                id: open
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: 8
+                PushButton {
+                    highlighted: true
+                    text: i18nc("@action:button", "Open files…")
+                    onClicked: Actions.perform("open")
+                }
+                PushButton {
+                    text: i18nc("@action:button", "Open an address…")
+                    onClicked: Actions.perform("open-address")
+                }
+            }
+        }
+
+        FilmGrid {
+            visible: film.recent.length > 0
+            title: i18nc("@title", "Recent")
+            films: film.recent
+            rows: page.films.length > 0 ? 1 : 2
+            canForget: true
+            LinkButton {
                 text: i18nc("@action:button", "Forget them")
                 onClicked: film.ask({ do: "forget" })
             }
         }
-        Grid {
-            readonly property int fit: Math.max(1, Math.floor((width + spacing) / 300))
+
+        Column {
             width: parent.width
-            columns: fit
             spacing: 12
-            Repeater {
-                model: film.recent
-                T.AbstractButton {
-                    id: card
-                    required property var modelData
-                    width: Math.floor((parent.width - (parent.fit - 1) * parent.spacing) / parent.fit)
-                    height: 84
-                    hoverEnabled: true
-                    focusPolicy: Qt.TabFocus
-                    text: modelData.title
-                    Keys.onReturnPressed: click()
-                    onClicked: film.ask({ do: "open", paths: [modelData.path] })
-                    background: Rectangle {
-                        radius: 6
-                        color: Look.dark ? Qt.alpha("white", card.down ? 0.04 : card.hovered ? 0.085 : 0.055)
-                                         : Qt.alpha("white", card.down ? 0.4 : card.hovered ? 0.95 : 0.7)
-                        border.width: card.visualFocus ? 2 : 1
-                        border.color: card.visualFocus ? Look.ink : Look.line
+            FilmGrid {
+                id: videos
+                title: i18nc("@title", "Your videos")
+                films: page.films
+                rows: 4
+                LinkButton {
+                    text: i18nc("@action:button", "Add a folder…")
+                    onClicked: folder.open()
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: 150
+                // Until it is known, there is nothing to say.
+                visible: page.library.films !== undefined && page.films.length === 0
+                radius: Look.radius
+                color: Qt.alpha(Look.ink, 0.035)
+                border.width: 1
+                border.color: Look.line
+                Column {
+                    anchors.centerIn: parent
+                    width: parent.width - 48
+                    spacing: 10
+                    Glyph {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        name: "folder_open"
+                        color: Look.accent
                     }
-                    contentItem: Item {
-                        Rectangle {
-                            x: 14
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 92
-                            height: 56
-                            radius: 4
-                            color: Qt.alpha(Look.accent, 0.16)
-                            Glyph {
-                                visible: !face.visible
-                                anchors.centerIn: parent
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                name: "video"
-                                color: Look.accent
-                            }
-                            Image {
-                                id: face
-                                anchors.fill: parent
-                                visible: status === Image.Ready
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectCrop
-                                source: card.modelData.face ? host.url(card.modelData.face) : ""
-                            }
-                        }
-                        Column {
-                            x: 120
-                            width: parent.width - x - 40
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
-                            Label {
-                                width: parent.width
-                                text: card.modelData.title
-                            }
-                            Label {
-                                width: parent.width
-                                small: true
-                                dim: true
-                                text: card.modelData.position > 0
-                                    ? i18nc("@info", "%1 left", Format.time(card.modelData.duration - card.modelData.position))
-                                    : Format.time(card.modelData.duration)
-                            }
-                            Rectangle {
-                                width: parent.width
-                                height: 3
-                                radius: 1.5
-                                visible: card.modelData.position > 0
-                                color: Qt.alpha(Look.ink, 0.15)
-                                Rectangle {
-                                    width: parent.width * card.modelData.position / Math.max(1, card.modelData.duration)
-                                    height: 3
-                                    radius: 1.5
-                                    color: Look.accent
-                                }
-                            }
-                        }
+                    Label {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: i18nc("@info", "There are no videos in these folders.")
                     }
-                    IconButton {
-                        anchors { right: parent.right; top: parent.top; margins: 6 }
-                        implicitWidth: 28
-                        implicitHeight: 26
-                        glyphSize: 12
-                        visible: card.hovered
-                        glyph: "dismiss"
-                        text: i18nc("@action:button", "Forget it")
-                        onClicked: film.ask({ do: "forget", path: card.modelData.path })
+                    Label {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        dim: true
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                        text: i18nc("@info", "Add the one where you keep them, or drop a video here.")
                     }
                 }
+            }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    model: page.folders
+                    Rectangle {
+                        id: chip
+                        required property var modelData
+                        width: where.width + (remove.visible ? 74 : 48)
+                        height: 30
+                        radius: 15
+                        color: Qt.alpha(Look.ink, 0.05)
+                        border.width: 1
+                        border.color: Look.line
+                        Glyph {
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: 16
+                            implicitHeight: 16
+                            name: chip.modelData.there ? "folder_open" : "warning"
+                            color: chip.modelData.there ? Look.dimInk : Look.caution
+                        }
+                        Label {
+                            id: where
+                            x: 36
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, 260)
+                            small: true
+                            text: chip.modelData.name
+                        }
+                        HoverHandler {
+                            id: over
+                        }
+                        Tip {
+                            text: chip.modelData.there ? chip.modelData.path : i18nc("@info:tooltip", "%1 is not there now", chip.modelData.path)
+                            visible: over.hovered && !remove.hovered
+                        }
+                        IconButton {
+                            id: remove
+                            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                            implicitWidth: 26
+                            implicitHeight: 24
+                            glyphSize: 10
+                            visible: page.library.chosen ?? false
+                            glyph: "dismiss"
+                            text: i18nc("@action:button", "Do not show this folder")
+                            onClicked: film.choose("folders", page.folders.map(folder => folder.path).filter(path => path !== chip.modelData.path))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FolderDialog {
+        id: folder
+        parentWindow: host
+        title: i18nc("@title:window", "Add a folder of videos")
+        onAccepted: {
+            const path = host.path(selectedFolder);
+            const paths = page.folders.map(folder => folder.path);
+            if (!paths.includes(path)) {
+                film.choose("folders", [...paths, path]);
             }
         }
     }

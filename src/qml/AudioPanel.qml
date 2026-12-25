@@ -42,7 +42,9 @@ Column {
         AudioOutputBox { width: parent.width }
         PanelRow {
             text: i18nc("@option:check", "Dolby and DTS untouched")
-            note: i18nc("@info", "For a receiver to decode them. The sound cannot follow the pace of the screen then, and some frames may be repeated.")
+            unused: film.passthroughRefused
+            note: film.passthroughRefused ? i18nc("@info", "Not used now: this output does not take them, so they are decoded here.")
+                : i18nc("@info", "For a receiver to decode them. The sound cannot follow the pace of the screen then, and some frames may be repeated.")
             Switch {
                 on: film.settings.passthrough ?? false
                 onSwitched: on => film.choose("passthrough", on)

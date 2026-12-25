@@ -1057,10 +1057,6 @@ msgctxt "@action:button"
 msgid "Open an address…"
 msgstr "Abrir una dirección…"
 
-msgctxt "@info"
-msgid "Or drop a video here. What you see will stay on this page, to go on where you left it."
-msgstr "O suelta un vídeo aquí. Lo que veas quedará en esta página, para seguir por donde lo dejaste."
-
 msgctxt "@title"
 msgid "Recent"
 msgstr "Recientes"
@@ -1576,3 +1572,51 @@ msgstr "Spline"
 msgctxt "@option tone mapping"
 msgid "Cut"
 msgstr "Cortar"
+
+msgctxt "@action"
+msgid "Figures over the video"
+msgstr "Datos sobre el vídeo"
+
+msgctxt "@info"
+msgid "Not used now: the video is HDR."
+msgstr "Ahora no se usa: el vídeo es HDR."
+
+msgctxt "@info"
+msgid "Not used now: this output does not take them, so they are decoded here."
+msgstr "Ahora no se usa: esta salida no los admite, así que se decodifican aquí."
+
+msgctxt "@title"
+msgid "Your videos"
+msgstr "Tus vídeos"
+
+msgctxt "@action:button"
+msgid "Add a folder…"
+msgstr "Agregar una carpeta…"
+
+msgctxt "@info"
+msgid "There are no videos in these folders."
+msgstr "No hay vídeos en estas carpetas."
+
+msgctxt "@info"
+msgid "Add the one where you keep them, or drop a video here."
+msgstr "Agrega la carpeta donde los guardas o suelta un vídeo aquí."
+
+msgctxt "@info:tooltip"
+msgid "%1 is not there now"
+msgstr "%1 no está disponible ahora"
+
+msgctxt "@action:button"
+msgid "Do not show this folder"
+msgstr "No mostrar esta carpeta"
+
+msgctxt "@title:window"
+msgid "Add a folder of videos"
+msgstr "Agregar una carpeta de vídeos"
+
+msgctxt "@action:button"
+msgid "Show fewer"
+msgstr "Mostrar menos"
+
+msgctxt "@action:button"
+msgid "Show all (%1)"
+msgstr "Mostrar todos (%1)"

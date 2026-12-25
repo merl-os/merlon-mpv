@@ -6,6 +6,8 @@ Item {
 
     property string text
     property string note
+    /** It can be changed, but now it makes no difference: the note says why. */
+    property bool unused: false
     default property alias control: side.data
 
     width: parent?.width ?? 0
@@ -18,6 +20,7 @@ Item {
         Label {
             width: parent.width
             text: row.text
+            opacity: row.unused ? 0.6 : 1
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
@@ -35,5 +38,6 @@ Item {
         id: side
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: 4
+        opacity: row.unused ? Look.disabled : 1
     }
 }

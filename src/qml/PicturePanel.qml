@@ -5,6 +5,7 @@ Column {
 
     readonly property bool hdr: ["pq", "hlg"].includes(film.videoParams?.gamma)
     readonly property bool toSdr: hdr && !(film.output?.hdr ?? false)
+    readonly property string whyNotToSdr: toSdr ? "" : hdr ? i18nc("@info", "Not used now: the screen is in HDR.") : i18nc("@info", "Not used now: the video is SDR.")
     readonly property var knobs: [
         { name: "brightness", value: film.brightness, text: i18nc("@label", "Brightness") },
         { name: "contrast", value: film.contrast, text: i18nc("@label", "Contrast") },
@@ -23,12 +24,14 @@ Column {
         title: i18nc("@title:group", "HDR")
         PanelRow {
             text: i18nc("@label", "From HDR to SDR")
-            note: panel.toSdr ? "" : panel.hdr ? i18nc("@info", "Not used now: the screen is in HDR.") : i18nc("@info", "Not used now: the video is SDR.")
+            unused: !panel.toSdr
+            note: panel.whyNotToSdr
             ToneMappingBox {}
         }
         PanelRow {
             text: i18nc("@option:check", "Measure each scene")
-            note: i18nc("@info", "Otherwise, it goes by what the video says of itself: brighter, if it tells the truth.")
+            unused: !panel.toSdr
+            note: panel.whyNotToSdr || i18nc("@info", "Otherwise, it goes by what the video says of itself: brighter, if it tells the truth.")
             Switch {
                 on: film.settings.measurePeak ?? true
                 onSwitched: on => film.choose("measurePeak", on)
@@ -39,7 +42,8 @@ Column {
         title: i18nc("@title:group", "SDR")
         PanelRow {
             text: i18nc("@option:check", "Convert the gamma")
-            note: i18nc("@info", "Lightens the shadows as mpv does. Without it, the values of the video are not touched.")
+            unused: panel.hdr
+            note: panel.hdr ? i18nc("@info", "Not used now: the video is HDR.") : i18nc("@info", "Lightens the shadows as mpv does. Without it, the values of the video are not touched.")
             Switch {
                 on: film.settings.sdrGamma === "convert"
                 onSwitched: on => film.choose("sdrGamma", on ? "convert" : "keep")
