@@ -1,0 +1,127 @@
+name: Updates
+
+# Every week, looks for new versions of mpv, libplacebo, FFmpeg and the headers of NVIDIA. If there are any, builds
+# the player with them, tests it, and opens a pull request with a package to try. It also tells whether patches/
+# still fit the mpv and libplacebo of today, to know before the day of the update.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: updates
+
+env:
+  BRANCH: updates/libraries
+  RELEASE: updates-test
+
+jobs:
+  # It runs code of others that nobody has looked at yet: it cannot write anything in the repository.
+  build:
+    name: Build with the new versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Look for new versions
+        id: look
+        run: |
+          scripts/update.sh
+          cat build/update/*.md >>"${GITHUB_STEP_SUMMARY}"
+          git diff >build/update/changes.patch
+          [[ ! -s build/update/changes.patch ]] || echo "changed=true" >>"${GITHUB_OUTPUT}"
+
+      # Before anything of the new versions runs, so that they cannot change it.
+      - name: Keep the changes
+        if: steps.look.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: changes
+          path: build/update/
+
+      - name: Prepare the images
+        run: |
+          sudo rm -rf /usr/local/lib/android
+          # Fedora servers fail now and then while they are being updated.
+          for attempt in 1 2 3; do
+            scripts/dev.sh image && break
+            ((attempt < 3)) || exit 1
+            sleep 30
+          done
+
+      - name: Whether the patches fit the mpv and libplacebo of today
+        id: upstream
+        continue-on-error: true
+        run: scripts/dev.sh upstream
+
+      - name: Build and test
+        if: steps.look.outputs.changed == 'true'
+        run: |
+          rm -rf build/upstream
+          scripts/dev.sh test
+          scripts/dev.sh rpm
+          scripts/kinoite.sh
+          mkdir build/packages
+          find build/rpm/RPMS build/rpm/SRPMS -name '*.rpm' ! -name '*-debug*' -exec cp -t build/packages {} +
+
+      - name: Keep the package
+        if: steps.look.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: build/packages/
+          if-no-files-found: error
+
+      - name: Ready for the pull request
+        id: ready
+        if: steps.look.outputs.changed == 'true'
+        run: echo "ready=true" >>"${GITHUB_OUTPUT}"
+
+      # In red, GitHub sends an e-mail. The pull request with the rest is opened all the same.
+      - name: What needs a person
+        env:
+          UPSTREAM: ${{ steps.upstream.outcome }}
+        run: |
+          failed=0
+          if [[ -s build/update/held.md ]]; then
+            echo "::error::A new version does not take our patches: $(tr '\n' ' ' <build/update/held.md)"
+            failed=1
+          fi
+          if [[ "${UPSTREAM}" != success ]]; then
+            echo "::error::patches/ does not fit, or does not build with, the mpv and libplacebo of today"
+            failed=1
+          fi
+          exit "${failed}"
+
+  propose:
+    name: Open the pull request
+    needs: build
+    if: always() && needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/update
+
+      - name: Commit, publish the package to try and open the pull request
+        env:
+          UPDATE: ${{ runner.temp }}/update
+        run: scripts/propose.sh "${UPDATE}/changes" "${UPDATE}/packages"
