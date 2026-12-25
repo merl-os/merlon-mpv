@@ -1,7 +1,7 @@
 # Built with scripts/dev.sh rpm, which leaves the sources in place, and checked with scripts/rpmtest.sh
 
-# The commits of .devcontainer/Containerfile. The first mpv whose library draws with gpu-next is not out yet,
-# and it needs a newer libplacebo than that of Fedora: both are built here and kept apart from the system's.
+# The commits of .devcontainer/Containerfile. The player embeds mpv's vo=gpu-next over Vulkan in a Wayland
+# subsurface (patches/mpv/*.patch, bundled inside Source0 for full GPL compliance).
 %global mpv_version 0.42.0^%{?mpv_commit}%{!?mpv_commit:git}
 %global libplacebo_version %{?libplacebo_commit}%{!?libplacebo_commit:git}
 %global private %{_libdir}/%{name}
@@ -13,17 +13,13 @@ Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Video player for Plasma that tells whether what is seen is faithful
 
-# The player; mpv; libplacebo; the icons and nv-codec-headers; the rest, of the Rust crates.
-License:        GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND (Apache-2.0 OR MIT)
+# The player; mpv; libplacebo; Fluent icons and nv-codec-headers.
+License:        GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT
 Source0:        %{name}-%{version}.tar.gz
-# cargo vendor
-Source1:        %{name}-%{version}-crates.tar.gz
-Source2:        mpv.tar.gz
-Source3:        libplacebo.tar.gz
-Source4:        nv-codec-headers.tar.gz
+Source1:        mpv.tar.gz
+Source2:        libplacebo.tar.gz
+Source3:        nv-codec-headers.tar.gz
 
-BuildRequires:  cargo
-BuildRequires:  clang-devel
 BuildRequires:  cmake >= 3.22
 BuildRequires:  desktop-file-utils
 BuildRequires:  extra-cmake-modules
@@ -34,8 +30,8 @@ BuildRequires:  libarchive-devel
 BuildRequires:  make
 BuildRequires:  meson
 BuildRequires:  ninja-build
+BuildRequires:  patch
 BuildRequires:  python3
-BuildRequires:  rust
 BuildRequires:  vulkan-headers
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6Crash)
@@ -48,25 +44,24 @@ BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6DBus)
 BuildRequires:  cmake(Qt6Quick)
 BuildRequires:  qt6-qtbase-private-devel
-BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(lcms2)
 BuildRequires:  pkgconfig(libass)
 BuildRequires:  pkgconfig(libavcodec)
-BuildRequires:  pkgconfig(libavdevice)
 BuildRequires:  pkgconfig(libavfilter)
 BuildRequires:  pkgconfig(libavformat)
+BuildRequires:  pkgconfig(libavutil)
 BuildRequires:  pkgconfig(libdisplay-info)
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(libpipewire-0.3)
 BuildRequires:  pkgconfig(libpulse)
+BuildRequires:  pkgconfig(libswscale)
 BuildRequires:  pkgconfig(libva)
 BuildRequires:  pkgconfig(luajit)
 BuildRequires:  pkgconfig(shaderc)
 BuildRequires:  pkgconfig(uchardet)
 BuildRequires:  pkgconfig(vulkan)
 BuildRequires:  pkgconfig(wayland-client)
-BuildRequires:  pkgconfig(wayland-egl)
 BuildRequires:  pkgconfig(wayland-protocols)
 BuildRequires:  pkgconfig(xkbcommon)
 BuildRequires:  pkgconfig(zimg)
@@ -77,25 +72,23 @@ Requires:       kf6-qqc2-desktop-style
 # H.264 and HEVC, which the FFmpeg of Fedora does not have. It is in RPM Fusion and lives next to that of
 # Fedora; without that repository the player gets installed all the same.
 Recommends:     libavcodec-freeworld
+# pw-dump, which tells whether an output takes Dolby and DTS.
+Recommends:     pipewire-utils
 # So that no other program is offered what is only for this one.
 Provides:       bundled(mpv) = %{mpv_version}
 Provides:       bundled(libplacebo) = %{libplacebo_version}
 
 %description
-Video player for KDE Plasma with mpv underneath. It shows HDR and wide colour as
-they are when the screen can, says at a glance whether anything is lost between
-the file and the screen, why, and what can be done about it, and has the
-subtitles, the keys and the settings that a demanding viewer expects.
+Video player for KDE Plasma with libmpv and libplacebo (vo=gpu-next over Vulkan)
+in a dedicated Wayland subsurface. It shows HDR and wide colour as they are when
+the screen can, says at a glance whether anything is lost between the file and
+the screen, why, and what can be done about it.
 
 %prep
-%setup -q -a 1 -a 2 -a 3 -a 4
-mkdir -p .cargo
-cat > .cargo/config.toml <<'EOF'
-[source.crates-io]
-replace-with = "vendored-sources"
-[source.vendored-sources]
-directory = "vendor"
-EOF
+%setup -q -a 1 -a 2 -a 3
+for p in patches/mpv/*.patch; do
+  patch -d mpv -p1 --silent < "${p}"
+done
 
 %build
 %set_build_flags
@@ -108,16 +101,16 @@ use
 export PKG_CONFIG_PATH="${deps}/usr/lib/pkgconfig"
 options=(--prefix=/usr --libdir=lib --buildtype=release --wrap-mode=nodownload)
 meson setup libplacebo-build libplacebo "${options[@]}" \
-  -Ddemos=false -Dtests=false -Dvulkan=enabled -Dopengl=enabled -Dlcms=enabled
+  -Ddemos=false -Dtests=false -Dvulkan=enabled -Dopengl=disabled -Dlcms=enabled
 DESTDIR="${deps}" meson install -C libplacebo-build
 use
 meson setup mpv-build mpv "${options[@]}" -Db_ndebug=false \
-  -Dlibmpv=true -Dcplayer=false -Dgl=enabled -Degl-wayland=enabled -Dvulkan=enabled -Dwayland=enabled \
-  -Dx11=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled -Dpipewire=enabled -Dmanpage-build=disabled
+  -Dlibmpv=true -Dcplayer=false -Dgl=disabled -Degl-wayland=disabled -Dvulkan=enabled -Dwayland=enabled \
+  -Dx11=disabled -Dlibavdevice=disabled -Ddvbin=disabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled \
+  -Dpipewire=enabled -Dmanpage-build=disabled
 DESTDIR="${deps}" meson install -C mpv-build
 use
 
-export CARGO_HOME="${PWD}/.cargo" RUSTFLAGS="--remap-path-prefix=${PWD}=."
 %cmake -G Ninja
 %cmake_build
 
@@ -128,14 +121,12 @@ cp -P deps/usr/lib/libmpv.so.* deps/usr/lib/libplacebo.so.* %{buildroot}%{privat
 licenses=%{buildroot}%{_datadir}/licenses/%{name}
 install -m 644 mpv/LICENSE.GPL "${licenses}/mpv.txt"
 install -m 644 libplacebo/LICENSE "${licenses}/libplacebo.txt"
-CARGO_HOME="${PWD}/.cargo" packaging/crate-licenses.sh vendor > "${licenses}/rust-crates.txt"
 %find_lang %{name}
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
-export CARGO_HOME="${PWD}/.cargo" RUSTFLAGS="--remap-path-prefix=${PWD}=."
-export PKG_CONFIG_PATH="${PWD}/deps/usr/lib/pkgconfig" LD_LIBRARY_PATH="${PWD}/deps/usr/lib"
-cargo test --release --offline --locked --package engine --target-dir %{_vpath_builddir}/cargo
+export LD_LIBRARY_PATH="${PWD}/deps/usr/lib"
+%ctest
 
 %files -f %{name}.lang
 %{_bindir}/%{name}
@@ -146,5 +137,5 @@ cargo test --release --offline --locked --package engine --target-dir %{_vpath_b
 %license %{_datadir}/licenses/%{name}/*
 
 %changelog
-* Thu Dec 24 2026 PlasmaCenter - 0.1.0-1
-- First package
+* Fri Dec 25 2026 PlasmaCenter - 0.1.0-1
+- Pure C++20/Qt6 engine with patched libmpv vo=gpu-next over Vulkan in a Wayland subsurface
