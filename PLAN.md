@@ -338,6 +338,10 @@ Hecha cuando cada veredicto tenga una prueba que lo provoque.
 - [ ] Menús de disco interactivos, búsqueda de subtítulos en Internet.
 - [ ] Enlace con la página de pantalla de PlasmaCenter para el HDR y el perfil de color.
 
+### Pendiente: la comparativa con otros reproductores
+- [ ] Repetir `docs/comparison.md` con gráficas de AMD e Intel. En la web se dice que es un solo equipo con NVIDIA.
+- [ ] Bajar el arranque: VLC empieza 0,4 s antes en 4K. Y la memoria en 1080p: mpv con la gráfica gasta 8 MiB menos.
+
 ## 7. Cómo se prueba
 
 - **Color:** patrones con valores conocidos (barras, rampas, picos de 100 a 10 000 nits) y `scripts/fidelity.sh`
