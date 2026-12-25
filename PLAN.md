@@ -150,6 +150,10 @@ guardados. **Las cifras que valen son las del RPM**, que es lo que se publica: c
 
 La diferencia entre las dos últimas columnas son las bibliotecas que arrastra el FFmpeg del sistema.
 
+Estos tiempos salen de marcas dentro del programa, con los arranques seguidos, y sirven para comparar versiones entre sí.
+Lo que ve una persona se mide desde fuera, mirando la pantalla, con el equipo en reposo: **1,05 s** en 4K HDR con el RPM.
+Es la cifra que se publica, junto con la de los demás reproductores, en `docs/comparison.md`.
+
 Lo que más costaba:
 
 - **Crear las 27 colas de Vulkan de NVIDIA (600 ms).** libplacebo las creaba todas y usa una por familia.
