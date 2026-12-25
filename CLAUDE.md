@@ -1,17 +1,18 @@
 # Merlon Media Player
 
-A faithful video player for Plasma 6 on top of mpv, a sibling of `../merlon-taskmanager`: same conventions and
-the same look. Read `README.md` for what it does and what is missing, and `PLAN.md` (in Spanish) for the
-decisions, with the measurements behind them.
+A faithful video player for Plasma 6 on top of mpv and libplacebo, a sibling of `../merlon-taskmanager`: same
+conventions and the same look. Read `README.md` for what it does and what is missing, and `PLAN.md` (in Spanish)
+for the decisions, with the measurements behind them.
 
 ## Commands
 
-    scripts/dev.sh build           # builds in Podman, without network; the host has no compilers
-    scripts/dev.sh test            # the tests of the engine and of the translations
+    scripts/dev.sh build           # builds patched libmpv and the app in Podman, without network; the host has no compilers
+    scripts/dev.sh test            # the C++20 engine tests and the translation checks (CTest)
     scripts/dev.sh lint && scripts/dev.sh format
     scripts/demo-film.sh                          # once: a film with a bit of everything
     scripts/ui.sh <folder> [film] -- <actions…>   # uses the player as a person would, with screenshots
     scripts/fidelity.sh                           # values and cadence, about a minute
+    scripts/codecs.sh                             # multi-codec HDR/HLG/SDR playback, fallback, and thumbnails matrix
     scripts/sandbox.sh <folder> <command…>        # anything else in that isolated session
     scripts/dev.sh rpm && scripts/rpmtest.sh <folder>    # the package and its checks
     scripts/kinoite.sh                                   # installs it on the Kinoite image; this is what CI runs
@@ -26,49 +27,88 @@ permission**. No test touches the display settings of the session.
 
 ## Structure
 
-- `engine/`, in Rust: everything that is not the window. `include/engine.h` is all that C++ sees: requests and
-  answers go in JSON (`request.rs`).
-  - `video.rs`, the thread that draws; `color.rs`, what the display wants and what the pixels are;
-    `output.rs`, what the film is drawn as; `clock.rs`, how long each frame was seen.
-  - `director.rs`, the thread that keeps mpv, the video and the interface in agreement; `control.rs`, what is
-    asked of it.
-  - `fidelity.rs` only judges, from facts: every finding has its test and its words in `Fidelity.qml`.
-  - `actions.rs`: all that can be done and its keys. The texts are in `Actions.qml`.
-  - `screens.rs`: what Plasma knows of the screen. `thumbnails.rs`: another mpv, without the GPU.
-- `src/`, in C++: `Window` (black, with the round corners), `Film` (what the engine tells, as properties for QML),
-  `Mpris`, `NightLight`, `Shadow`.
-- `src/qml/`: the interface, a transparent window inside the other. Colours and sizes are in `Look.qml`.
+- `patches/mpv/`: our patch against upstream mpv (`0001-wayland-embed-subsurface.patch`, documented in
+  `patches/mpv/README.md`) exposing `mpv_wayland_embed_*` in `<mpv/wayland_embed.h>` so `vo=gpu-next` over Vulkan
+  (`waylandvk`) attaches directly as a `wl_subsurface` to Qt's `wl_display` and parent `wl_surface`, with
+  rounded-corner clipping, SDR gamma-keep tagging, presentation/color callbacks, and 10-bit capture. Published in
+  the repository for GPL-2.0-or-later compliance and applied automatically by `scripts/dev.sh`,
+  `.devcontainer/Containerfile`, and `packaging/mediaplayer.spec`.
+- `protocols/`: Wayland protocol XMLs (`kde-output-device-v2`, `plasma-window-management`, `fake-input`,
+  `wlr-layer-shell-unstable-v1`), generated via `wayland-scanner` at CMake configure time.
+- `src/engine/`, in C++20: everything that is not the window.
+  - `director.{h,cpp}` and `control.cpp`: the thread that keeps mpv, Wayland helpers, and the interface in
+    agreement, plus actions and commands.
+  - `output.{h,cpp}`: display color model and what the film is drawn as (`target-trc`, `target-prim`, `target-peak`).
+  - `clock.{h,cpp}`: presentation timestamps and cadence accounting from `wp_presentation`.
+  - `fidelity.{h,cpp}`: pure verdict engine from measured facts; every finding has its test and its words in
+    `Fidelity.qml`.
+  - `actions.{h,cpp}`: all that can be done and its keys. The texts are in `Actions.qml`.
+  - `settings.{h,cpp}`: comment-preserving TOML parser/writer for `~/.config/mediaplayer/settings.toml`.
+  - `history.{h,cpp}`, `playlist.{h,cpp}`, `library.{h,cpp}`: recent films, playlists, and home library scanning.
+  - `wayland.{h,cpp}`: `Screens` (`kde_output_device_v2`), `Awake` (`zwp_idle_inhibit_v1`), and `toggleOnTop`
+    (`org_kde_plasma_window_management`) on private Wayland event queues.
+  - `sound.{h,cpp}`: what PipeWire reports the audio output takes untouched.
+  - `thumbnails.{h,cpp}`: direct single-keyframe CPU decoder (`libavformat`/`libavcodec`/`libswscale`, 1 thread,
+    per-decode codec teardown, 16-entry LRU cache) for seek previews and Home covers.
+  - `mpv.{h,cpp}`: RAII wrapper around `mpv_handle`.
+  - `memory.{h,cpp}`: glibc arena tuning (`mallopt`), `malloc_trim`, and `/proc/self/status` memory reporting for `--measure`.
+- `src/`, in C++20: `Window` (black, with rounded corners), `Film` (`QQmlPropertyMap` exposing engine state directly
+  to QML), `Mpris`, `NightLight`, `Shadow`, `CaptionGlyph`.
+- `src/qml/`: the interface, a transparent `QQuickView` window above the video subsurface. Colours and sizes are in
+  `Look.qml`.
+- `tests/test_engine.cpp`: C++20 unit tests for the engine modules, property coverage, and `po/es/mediaplayer.po`.
+- `tools/poke/main.cpp`: C++20 isolated-session UI test driver.
 
-From back to front: the window, the film in a Wayland subsurface of its own, and the interface. KWin gets the film
-untouched, with its own colour description, and the interface in sRGB. When the controls go, so does their surface.
+From back to front: the window, the film in a Wayland subsurface owned directly by `vo=gpu-next` over Vulkan, and
+the QML interface. KWin gets the film untouched with its own `wp-color-management-v1` description, and the interface
+in sRGB. When the controls go, so does their surface.
 
 ## Good to know
 
-- **One Wayland connection per thread** (`VideoSurface::for_player`). It is the same socket, but
-  `wayland-client` looks at its queue first and then gets ready to read: if two threads wait on the same
-  `Connection`, one can take what the other is about to wait for, forever.
-- What mpv draws and the description of the surface have to change in the same commit: `hold` and `release`.
-- Films are loaded paused and start when their first frame is seen; otherwise the first ones are lost while the
+- **Sharing Qt's `wl_display` across threads**: every non-Qt thread (mpv's VO thread, `Screens`, `Awake`,
+  `toggleOnTop`) uses its own `wl_event_queue` via `wl_proxy_create_wrapper()` and `wl_proxy_set_queue()`. Never
+  invoke a Wayland destructor request on a proxy wrapper — wrap the parent factory instead so the child proxy
+  inherits the queue.
+- **Native Vulkan presentation & color management**: `vo=gpu-next` on `waylandvk` handles `wp_presentation`,
+  `wp_fifo_v1`, `VOCTRL_GET_DISPLAY_FPS`, and `wp-color-management-v1` directly (16-bit float or 10-bit swapchains,
+  no OpenGL/EGL bridge and no artificial audio-delay offset), with `hwdec=vulkan,vaapi` sharing the Vulkan
+  device and falling back cleanly to CPU (capped at 6 `vd-lavc-threads`, avoiding dead CUDA context leaks on
+  unsupported codecs). `target-colorspace-hint-mode=source` preserves the film's mastering display metadata while
+  `target-trc`/`target-prim`/`target-peak` control output conversion.
+- **SDR shadows untouched (`sdr-gamma=keep`)**: `Director` sets `target-trc=<film curve>` and calls
+  `mpv_wayland_embed_set_sdr_gamma22(mpv, true)` so mpv skips BT.1886-to-2.2 lifting while the Wayland surface is
+  still tagged `gamma22` + `sRGB` so KWin does not lift it either.
+- Films are loaded paused and start when their first frame is drawn; otherwise the first frames can be lost while
   colour is agreed on.
-- One frame is always queued (`wp_fifo_v1`): KWin starts composing as soon as anything changes and does not wait
-  for a video that takes 5 ms to draw. The audio is delayed by the same amount.
-- NVIDIA has no 10-bit EGL windows on Wayland: it is drawn in 16-bit floats.
-- Every key that the engine tells must be created beforehand in `film.cpp`, or QML does not notice it.
+- `PlaybackRestart` on Vulkan can arrive before the second `track-list` notification marks the video track selected;
+  `makeFace()` therefore runs from both `PlaybackRestart` and `track-list` updates (guarded by `m_faceRequested`).
+- Every key that the engine tells must be created beforehand in `film.cpp`, or QML does not notice it
+  (`tests/test_engine.cpp` checks this).
 - A click on the interface would take the keyboard from the window: that is why it does not accept the focus and
-  the window passes the keys on.
+  the window passes the keys on. Never pass it a `FocusOut`: Qt Quick would take the focus from its item, and only
+  gives it back to the window that has the keyboard, so every key would be lost after an Alt+Tab or a file dialog.
+- Always pass `needed ? nativeSurface(m_over) : nullptr` to `Director::placeBelow()` so `embed->below_sibling` never
+  dangles when Qt hides or destroys the overlay window.
 - KWin only lets a program keep its window on top if the installed `.desktop` file has
   `X-KDE-Wayland-Interfaces` and its `Exec` is the path of the program asking for it.
+- Sending Dolby to an output that does not take it does not fail in mpv: it tries again and again, in silence, and
+  stays silent for a while after going back. Only a seek or choosing the track again brings the sound back;
+  `ao-reload` does not. That is why `settlePassthrough` asks PipeWire first and seeks to where it is.
+- A 4K film from a Blu-ray takes substantial VRAM in the hardware decoder. With several sessions, or with another
+  video player open on the host, the GPU can run out of memory (`VK_ERROR_OUT_OF_DEVICE_MEMORY` /
+  `CUDA_ERROR_OUT_OF_MEMORY`): test in one session or use a smaller `SANDBOX_SIZE`.
 - In `poke`, a click right after a turn of the wheel stops the page instead of clicking: wait 1500 ms.
 - FFmpeg only tags a video as PQ if the encoder is told too: check the tags of every test film.
-- The mpv of the build is that of the container (`.devcontainer/Containerfile`), copied to `build/runtime`. When
-  updating it, run `scripts/fidelity.sh`.
+- The mpv of the build is compiled from `/src/mpv` inside the container (`.devcontainer/Containerfile`) with
+  `patches/mpv/*.patch` applied, cached in `build/mpv-install` by patch checksum, and copied to `build/runtime`.
+  When updating mpv or the patch, run `scripts/fidelity.sh`.
 
 ## Conventions
 
-- Rust wherever it makes sense; C++ only for what Qt and KDE demand.
+- Pure C++20, Qt 6, KDE Frameworks 6, and QML (plus C in `patches/mpv/`).
 - Everything in the repository is in English: code, comments, documentation, scripts and commit messages. `PLAN.md`,
   which is for the author, is in Spanish.
 - All visible text goes through `i18nc()` or `i18ncp()` and is translated by hand in `po/es/mediaplayer.po`, with the
-  words of the Spanish Windows. `engine/tests/translations.rs` tells if any is missing or left over.
+  words of the Spanish Windows. `tests/test_engine.cpp` tells if any is missing or left over.
 - No Microsoft logos or artwork that are not free.
 - `.clang-format` is that of KDE.
