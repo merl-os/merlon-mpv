@@ -1,0 +1,11 @@
+# Only the actions of the workflows: Dependabot does not understand what the player is built with. That is for
+# workflows/updates.yml.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
