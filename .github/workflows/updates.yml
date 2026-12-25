@@ -56,6 +56,12 @@ jobs:
             ((attempt < 3)) || exit 1
             sleep 30
           done
+          # The download gets cut now and then: before building, and not after it.
+          for attempt in 1 2 3; do
+            podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 && break
+            ((attempt < 3)) || exit 1
+            sleep 30
+          done
 
       - name: Whether the patches fit the mpv and libplacebo of today
         id: upstream

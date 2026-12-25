@@ -34,7 +34,12 @@ jobs:
           # Android is not needed here.
           sudo rm -rf /usr/local/lib/android &
           android=$!
-          podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 &
+          # The download gets cut now and then.
+          for attempt in 1 2 3; do
+            podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 && break
+            ((attempt < 3)) || exit 1
+            sleep 30
+          done &
           kinoite=$!
           # Fedora servers fail now and then while they are being updated.
           for attempt in 1 2 3; do
