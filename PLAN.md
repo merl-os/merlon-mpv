@@ -135,14 +135,20 @@ Sin medir se aprovecha toda la pantalla, pero depende de lo que diga la películ
 
 ### Arranque
 
-Medianas de tres, película 4K HDR en este equipo, sesión aislada:
+Medianas de tres, por turnos, en este equipo y en sesión aislada, con una película 4K HDR y los sombreadores ya
+guardados. **Las cifras que valen son las del RPM**, que es lo que se publica: con el FFmpeg de Fedora y
+`libavcodec-freeworld`, tal como queda al instalarlo en Kinoite. «Antes» es el RPM de `c1e1760`.
 
-| | Antes | Ahora |
-| --- | --- | --- |
-| Se ve la ventana | 526 ms | 148 ms |
-| La película se mueve | 1570 ms | 624 ms |
-| CPU gastada a los 2,4 s | 1860 ms | 870 ms |
-| Inicio, con contenido | 580 ms | 380 ms |
+| | RPM, antes | RPM, ahora | `dev.sh install`, ahora |
+| --- | --- | --- | --- |
+| Se ve la ventana | 519 ms | **267 ms** | 150 ms |
+| La película se mueve | 1537 ms | **782 ms** | 708 ms |
+| CPU gastada a los 2,4 s | 1870 ms | **1050 ms** | 980 ms |
+| Memoria con la película (propia) | 439 MiB (131) | **322 MiB (100)** | 293 MiB (93) |
+| Inicio: se ve la ventana | 438 ms | **270 ms** | 148 ms |
+| Inicio: memoria (propia) | 283 MiB (61) | **233 MiB (54)** | 204 MiB (48) |
+
+La diferencia entre las dos últimas columnas son las bibliotecas que arrastra el FFmpeg del sistema.
 
 Lo que más costaba:
 
@@ -154,7 +160,7 @@ Lo que más costaba:
 
 ### Memoria y espacio en disco
 
-Residente (`VmRSS`), con las cachés vacías:
+Residente (`VmRSS`), con las cachés vacías y la compilación de `scripts/dev.sh`, no el RPM:
 
 | | Antes | Ahora |
 | --- | --- | --- |
@@ -164,7 +170,7 @@ Residente (`VmRSS`), con las cachés vacías:
 | AV1 por CPU | 669 MiB | 510 MiB |
 | Al cerrar la película | 390 MiB | 309 MiB |
 
-Con los sombreadores ya guardados, que es siempre menos la primera vez, una 4K HDR son **280–295 MiB, 93 propios** (antes, 425–440 y 130).
+Con los sombreadores ya guardados, que es siempre menos la primera vez, valen las cifras de la tabla del arranque.
 Los ~140 de más de la primera vez son el compilador de sombreadores. Quedan 34 MiB de tablas de movimiento de HEVC que
 FFmpeg reserva aunque decodifique la gráfica: quitarlos obligaría a modificar FFmpeg, y no compensa mantenerlo.
 Soltar los gráficos de la interfaz oculta ahorraba 7 MiB y los controles tardaban 111 ms en salir en vez de 38: no.
