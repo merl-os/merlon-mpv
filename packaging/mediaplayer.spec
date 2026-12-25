@@ -1,7 +1,7 @@
 # Built with scripts/dev.sh rpm, which leaves the sources in place, and checked with scripts/rpmtest.sh
 
 # The commits of .devcontainer/Containerfile. The player embeds mpv's vo=gpu-next over Vulkan in a Wayland
-# subsurface (patches/mpv/*.patch, bundled inside Source0 for full GPL compliance).
+# subsurface (patches/, bundled inside Source0 for full GPL compliance).
 %global mpv_version 0.42.0^%{?mpv_commit}%{!?mpv_commit:git}
 %global libplacebo_version %{?libplacebo_commit}%{!?libplacebo_commit:git}
 %global private %{_libdir}/%{name}
@@ -74,6 +74,8 @@ Requires:       kf6-qqc2-desktop-style
 Recommends:     libavcodec-freeworld
 # pw-dump, which tells whether an output takes Dolby and DTS.
 Recommends:     pipewire-utils
+# Films in shared folders.
+Recommends:     kio-fuse
 # So that no other program is offered what is only for this one.
 Provides:       bundled(mpv) = %{mpv_version}
 Provides:       bundled(libplacebo) = %{libplacebo_version}
@@ -86,8 +88,10 @@ the screen, why, and what can be done about it.
 
 %prep
 %setup -q -a 1 -a 2 -a 3
-for p in patches/mpv/*.patch; do
-  patch -d mpv -p1 --silent < "${p}"
+for name in libplacebo mpv; do
+  for p in patches/"${name}"/*.patch; do
+    patch -d "${name}" -p1 --fuzz=0 --silent < "${p}"
+  done
 done
 
 %build

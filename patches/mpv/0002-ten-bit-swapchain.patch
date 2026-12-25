@@ -1,0 +1,12 @@
+--- a/video/out/vulkan/context.c
++++ b/video/out/vulkan/context.c
+@@ -554,7 +554,8 @@
+         .surface = vk->surface,
+         .present_mode = preferred_mode,
+         .swapchain_depth = ctx->vo->opts->swapchain_depth,
+-        .alpha_bits = ctx->opts.want_alpha ? 8 : 0,
++        .color_bits = 10,
++        .alpha_bits = ctx->opts.want_alpha ? 2 : 0, // only for the edge of the corners
+     };
+ 
+     if (p->opts->swap_mode >= 0) // user override

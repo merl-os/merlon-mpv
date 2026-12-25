@@ -1,0 +1,53 @@
+--- a/src/include/libplacebo/vulkan.h
++++ b/src/include/libplacebo/vulkan.h
+@@ -234,8 +234,8 @@
+     // or partially execute in parallel. Defaults to 1, since using more queues
+     // can actually decrease performance.
+     //
+-    // Note: libplacebo will always *create* logical devices with all available
+-    // queues for a given QF enabled, regardless of this setting.
++    // Note: the families matching `extra_queues` are always created with all of
++    // their queues, regardless of this setting.
+     int queue_count;
+ 
+     // Disables the use of compute shaders. Some devices/drivers perform better
+--- a/src/vulkan/context.c
++++ b/src/vulkan/context.c
+@@ -1349,20 +1349,23 @@
+         qflags |= VK_DEVICE_QUEUE_CREATE_INTERNALLY_SYNCHRONIZED_BIT_KHR;
+ #endif
+ 
+-    // Enable all queues at device creation time, to maximize compatibility
+-    // with other API users (e.g. FFmpeg)
++    // Drivers may take tens of milliseconds and several MiB for every queue (the 27 of
++    // an NVIDIA card take most of a second), so only create those that will be used.
++    // The families in `extra_queues` are for other API users (e.g. FFmpeg) and keep all.
++    const uint32_t qmax = PL_DEF(params->queue_count, UINT32_MAX);
+     PL_ARRAY(VkDeviceQueueCreateInfo) qinfos = {0};
+     for (int i = 0; i < qfnum; i++) {
+         bool use_qf = i == idx_gfx || i == idx_comp || i == idx_tf;
+-        use_qf |= qfs[i].queueFlags & params->extra_queues;
+-        if (!use_qf)
++        const bool extra = qfs[i].queueFlags & params->extra_queues;
++        if (!use_qf && !extra)
+             continue;
++        const uint32_t qnum = extra ? qfs[i].queueCount : PL_MIN(qfs[i].queueCount, qmax);
+         PL_ARRAY_APPEND(tmp, qinfos, (VkDeviceQueueCreateInfo) {
+             .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+             .flags = qflags,
+             .queueFamilyIndex = i,
+-            .queueCount = qfs[i].queueCount,
+-            .pQueuePriorities = pl_calloc(tmp, qfs[i].queueCount, sizeof(float)),
++            .queueCount = qnum,
++            .pQueuePriorities = pl_calloc(tmp, qnum, sizeof(float)),
+         });
+     }
+ 
+@@ -1394,7 +1397,6 @@
+         load_vk_fun(vk, ext_funs.elem[i]);
+ 
+     // Create the command pools for the queues we care about
+-    const uint32_t qmax = PL_DEF(params->queue_count, UINT32_MAX);
+     for (int i = 0; i < qfnum; i++) {
+         if (i != idx_gfx && i != idx_tf && i != idx_comp)
+             continue; // ignore QFs not used internally

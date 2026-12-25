@@ -1,0 +1,12 @@
+--- a/src/vulkan/swapchain.c
++++ b/src/vulkan/swapchain.c
+@@ -240,6 +240,9 @@
+                         score += 30;
+                     else if (pl_color_transfer_is_hdr(space.transfer))
+                         score += 20;
++                    else if (space.transfer == PL_COLOR_TRC_UNKNOWN &&
++                             p->params.color_bits && p->params.color_bits <= 10)
++                        score += 15; // 10 bits are enough: half the memory, and dithered
+                     else if (space.transfer == PL_COLOR_TRC_UNKNOWN)
+                         score += 30;
+                     else if (disable10)
