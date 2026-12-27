@@ -34,7 +34,10 @@ GLSL/Vulkan y escalado de referencia. No se reimplementa nada de eso.
 **La segunda capa de Dolby Vision 7 (FEL), la de los Blu-ray, también la suma mpv** (26-12-2026): separa las dos con
 `dovi_split` de FFmpeg, las decodifica la GPU y libplacebo añade el residuo. Medido con una película hecha a propósito
 (`tests/README.md`): +29,1 y −29,0 niveles de 1023 donde tocan ±29, y nada donde no hay residuo. El panel decía que
-ningún decodificador libre sabía hacerlo; ahora solo avisa si la capa falta. Sin probar con un Blu-ray de verdad.
+ningún decodificador libre sabía hacerlo; ahora solo avisa si la capa falta. Con un Blu-ray de verdad
+(27-12-2026, 92 Mb/s): lo que suma coincide con el residuo calculado aparte (pendiente 1,00, 0,98 y 1,00 en tres
+escenas; error de 0,03 a 0,18 niveles de 1023), 239 fotogramas en 4K sin ninguno fuera de ritmo, y un 11,1 % de un
+núcleo frente a un 10,6 % sin ella.
 
 **Interfaz: la del Administrador de tareas.** `Look`, `TitleBar`, `Menu`, `Dialog`, `ResizeHandles`,
 `windowframe`, `appearance`, los iconos Fluent, el contenedor de Podman, `sandbox.sh`, el RPM y la CI.

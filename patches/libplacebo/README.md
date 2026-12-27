@@ -14,6 +14,9 @@ depend on the player and could go upstream.
    by Vulkan (`VK_COLOR_SPACE_PASS_THROUGH_EXT`, as mpv does on Wayland), it always chose 16-bit floats, even if the
    program asked for 10 bits. These take half the memory and, unlike half floats, are dithered to: the values that
    get to the screen are nearer to those of the film.
+3. [`0003-ask-again-if-there-are-more-formats.patch`](0003-ask-again-if-there-are-more-formats.patch): libplacebo asks
+   how many formats the surface takes and then for the list. If the compositor tells of more in between, the driver
+   answers `VK_INCOMPLETE` and libplacebo gave up: the film was heard, but not seen. Now it asks again, as Vulkan says.
 
 `scripts/dev.sh`, and the RPM package, apply them. How to keep up with upstream is in
 [`patches/mpv/README.md`](../mpv/README.md).
