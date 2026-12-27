@@ -291,6 +291,9 @@ void testFidelity()
         Facts f = perfect();
         f.dolbyVision = 7;
         CHECK(checkExpect(f, u"adapted"_s, {u"dolby-vision-layer"_s}));
+        f.secondLayer = true;
+        CHECK(checkExpect(f, u"faithful"_s, {}));
+        f.secondLayer = false;
         f.dolbyVision = 8;
         CHECK(checkExpect(f, u"faithful"_s, {}));
         f.dolbyVision = 5;

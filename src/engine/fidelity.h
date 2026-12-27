@@ -98,6 +98,7 @@ struct Facts {
     double filmPeak = 0.0;
     double scenePeak = 0.0;
     std::optional<int64_t> dolbyVision;
+    bool secondLayer = false;
     double rate = 0.0;
     bool interlaced = false;
 

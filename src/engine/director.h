@@ -232,6 +232,8 @@ private:
     /** The options of the one that is loading, while where it is gets mounted. */
     std::optional<QString> m_mounting;
     std::vector<Track> m_tracks;
+    /** mpv has found the enhancement layer of a Dolby Vision film, and adds it to the picture. */
+    bool m_secondLayer = false;
     bool m_paused = false;
     bool m_faceRequested = false;
     std::optional<bool> m_starting;

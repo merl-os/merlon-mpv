@@ -31,6 +31,11 @@ que se está viendo**.
 8), HLG, conversión de tonos dinámica, gestión de color Wayland (`wp-color-management-v1`), `libass`, shaders
 GLSL/Vulkan y escalado de referencia. No se reimplementa nada de eso.
 
+**La segunda capa de Dolby Vision 7 (FEL), la de los Blu-ray, también la suma mpv** (26-12-2026): separa las dos con
+`dovi_split` de FFmpeg, las decodifica la GPU y libplacebo añade el residuo. Medido con una película hecha a propósito
+(`tests/README.md`): +29,1 y −29,0 niveles de 1023 donde tocan ±29, y nada donde no hay residuo. El panel decía que
+ningún decodificador libre sabía hacerlo; ahora solo avisa si la capa falta. Sin probar con un Blu-ray de verdad.
+
 **Interfaz: la del Administrador de tareas.** `Look`, `TitleBar`, `Menu`, `Dialog`, `ResizeHandles`,
 `windowframe`, `appearance`, los iconos Fluent, el contenedor de Podman, `sandbox.sh`, el RPM y la CI.
 
