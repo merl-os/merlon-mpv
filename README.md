@@ -86,7 +86,8 @@ mediaplayer -o tone-mapping=bt.2390 film.mkv  # any option of mpv
   and hands KWin 10 bits, dithered.
 - 239 frames of a 4K HDR film at 24 fps on a 60 Hz screen, with and without the controls: 0 off cadence, 0 gaps,
   exact 3:2 pulldown (`{'2': 119, '3': 120}`), using ~5.4 % of one CPU core with native Vulkan Video (`vulkan`).
-- `scripts/codecs.sh` verifies 16 scenarios across 12 generated files (H.264 8-bit/10-bit/portrait/1080i,
+- `scripts/codecs.sh` verifies 17 scenarios across 12 generated files and one of Dolby Vision 7 with
+  its second layer, which has to come out within 1.5 levels of what it carries (H.264 8-bit/10-bit/portrait/1080i,
   HEVC 8-bit/HDR10 PQ/HLG, VP9 8-bit/10-bit HDR, AV1 8-bit/10-bit HDR, MPEG-2 PAL anamorphic BT.601, ASS
   subtitles, and AAC/Opus/AC-3/E-AC-3/FLAC audio), checking 10-bit captures, hardware Vulkan Video and CPU
   fallback, HDR passthrough and SDR tone-mapping, RAM ceilings, and thumbnails.

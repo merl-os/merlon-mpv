@@ -144,7 +144,7 @@ std::vector<Finding> Facts::findings() const
     const bool isHdr = (transfer == "pq"_L1 || transfer == "hlg"_L1);
 
     // Film.
-    if (dolbyVision == 7) {
+    if (dolbyVision == 7 && !secondLayer) {
         add(u"dolby-vision-layer"_s, Adapted);
     } else if (interlaced && !deinterlaced) {
         add(u"interlaced"_s, Degraded);
@@ -259,6 +259,7 @@ QVariantMap Facts::toVariant() const
         {u"filmPeak"_s, filmPeak},
         {u"scenePeak"_s, scenePeak},
         {u"dolbyVision"_s, dolbyVision ? QVariant(static_cast<qint64>(*dolbyVision)) : QVariant()},
+        {u"secondLayer"_s, secondLayer},
         {u"rate"_s, rate},
         {u"interlaced"_s, interlaced},
         {u"decoder"_s, decoder ? QVariant(*decoder) : QVariant()},

@@ -57,7 +57,7 @@ QtObject {
         // Of the video.
         case "dolby-vision-layer":
             return say(i18nc("@title", "Dolby Vision without its second layer"),
-                i18nc("@info", "This video keeps part of the picture in a layer that no free decoder can add. What is seen is the first one, with its Dolby Vision data."));
+                i18nc("@info", "Part of the picture goes in a second layer, which is not in this file or cannot be read. What is seen is the first one, with its Dolby Vision data."));
         case "interlaced":
             return say(i18nc("@title", "Interlaced video"), i18nc("@info", "Moving edges look like a comb."),
                 mend(i18nc("@action:button", "Deinterlace"), () => film.set("deinterlace", "auto")));

@@ -7,6 +7,7 @@
         bars-sdr   SMPTE/RGB vertical bars rendered in SDR (non-black, high saturation & contrast)
         bars-hdr   SMPTE/RGB vertical bars rendered in PQ HDR (distinct R/G/B/white regions, proper PQ range)
         portrait   90-degree rotated bars (pillarboxed inside landscape frame, black sidebars + colored centre)
+        two-layers Dolby Vision 7: the second layer raises the top right quarter and lowers the bottom right one
         anamorphic 16:9 anamorphic SD video filling a 16:9 frame (no 5:4 sidebars)
 
   codecs.py report REPORT.json EXPECT_TRANSFER EXPECT_PRIMARIES EXPECT_OUTPUT_TRC [EXPECT_HDR_OUT]
@@ -87,6 +88,15 @@ def check_frame(path, kind):
             f"frame {width}x{height} anamorphic: left={[round(v, 1) for v in left]} "
             f"right={[round(v, 1) for v in right]} chroma={chroma:.1f}"
         )
+        return ok
+
+    if kind == "two-layers":
+        # The film is flat; the residual of the second layer is 100 codes: (100 - 0.5) * 2048 / 2^23, which the matrix
+        # of its metadata turns into 0.0284 of PQ, 29 levels of 1023. The left half has none.
+        base = sample_box(pixels, width, height, 0.25, 0.25)[1]
+        left, up, down = (sample_box(pixels, width, height, x, y)[1] - base for x, y in ((0.25, 0.75), (0.75, 0.25), (0.75, 0.75)))
+        ok = base > 300 and abs(left) < 1 and abs(up - 29) < 1.5 and abs(down + 29) < 1.5
+        print(f"frame {width}x{height} two layers: base={base:.1f}/1023 left={left:+.1f} up={up:+.1f} down={down:+.1f}")
         return ok
 
     if kind == "bars-hdr":

@@ -281,6 +281,8 @@ Director::Director(wl_display *display,
         {u"sub-file-paths"_s, u"subs:Subs:subtitles:Subtitles:subtítulos:Subtítulos"_s},
         {u"subs-with-matching-audio"_s, u"forced"_s},
         {u"screenshot-format"_s, u"png"_s},
+        // To know whether mpv has the second layer of a Dolby Vision film: they are taken out of the list again.
+        {u"show-dependent-tracks"_s, u"yes"_s},
         {u"reset-on-next-file"_s, QString::fromLatin1(s_ofEachFilm)},
     };
 
@@ -704,8 +706,16 @@ void Director::handleProperty(const QString &name, const QJsonValue &value)
         settlePassthrough();
     } else if (name == "track-list"_L1) {
         m_tracks.clear();
+        m_secondLayer = false;
+        QJsonArray shown;
         for (const QJsonValue &entry : value.toArray()) {
             const QJsonObject obj = entry.toObject();
+            // Parts of another track: nobody can choose them.
+            if (obj.value(u"dependent"_s).toBool()) {
+                m_secondLayer |= obj.value(u"dolby-vision-profile"_s).toInt() == 7;
+                continue;
+            }
+            shown.push_back(entry);
             if (!obj.value(u"type"_s).isString() || !obj.value(u"id"_s).isDouble()) {
                 continue;
             }
@@ -713,6 +723,8 @@ void Director::handleProperty(const QString &name, const QJsonValue &value)
             m_tracks.push_back(Track{obj.value(u"type"_s).toString(), static_cast<int64_t>(obj.value(u"id"_s).toInteger()), selected});
         }
         makeFace();
+        tell({{u"trackList"_s, shown.toVariantList()}});
+        return;
     }
     tell({{toCamelCase(name), value.toVariant()}});
 }
@@ -1010,6 +1022,7 @@ Facts Director::gatherFacts()
     if (track.value(u"dolby-vision-profile"_s).isDouble()) {
         facts.dolbyVision = static_cast<int64_t>(track.value(u"dolby-vision-profile"_s).toInteger());
     }
+    facts.secondLayer = m_secondLayer;
     facts.rate = rate;
     facts.interlaced = interlaced;
     facts.decoder = decoder;

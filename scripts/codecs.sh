@@ -129,6 +129,7 @@ fi
 
 failed=0
 mkdir -p "${OUT}"
+cp "${ROOT}/tests/dolby-vision-7.mkv" "${FILMS}/"
 
 # Runs a single sandboxed session that measures playback (report.json), captures a 10-bit PPM frame,
 # and verifies that the FFmpeg thumbnailer generated a valid cover JPEG.
@@ -184,6 +185,9 @@ check_case vp9-hdr-hdr        vp9-hdr-10bit.webm      bars-hdr   pq      bt.2020
 check_case vp9-hdr-sdr        vp9-hdr-10bit.webm      bars-sdr   pq      bt.2020 gamma2.2 sdr skip
 check_case av1-hdr10-hdr      av1-hdr10-10bit.mkv     bars-hdr   pq      bt.2020 pq       hdr landscape -o pretend-peak=1000
 check_case av1-hdr10-sdr      av1-hdr10-10bit.mkv     bars-sdr   pq      bt.2020 gamma2.2 sdr skip
+
+# Dolby Vision of a Blu-ray, with its second layer (what is in the film: tests/README.md)
+check_case dolby-vision-7     dolby-vision-7.mkv      two-layers pq      bt.2020 pq       hdr skip -o pretend-peak=1000
 
 # HLG HDR codec: both HDR screen and SDR tone-mapping
 check_case hevc-hlg-hdr       hevc-hlg-10bit.mkv      bars-hdr   hlg     bt.2020 pq       hdr landscape -o pretend-peak=1000
