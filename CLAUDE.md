@@ -36,7 +36,8 @@ permission**. No test touches the display settings of the session.
   `.devcontainer/Containerfile`, and `packaging/mediaplayer.spec`.
   `0002-ten-bit-swapchain.patch` asks for 10 bits instead of 16-bit floats.
 - `patches/libplacebo/`: only the Vulkan queues that are used (0.6 s less to start on NVIDIA), and 10-bit swapchains
-  when asked for. Patches are applied with `--fuzz=0`: keep them small, and one matter each.
+  when asked for, and the list of surface formats asked for again when it grows. Patches are applied with `--fuzz=0`:
+  keep them small, and one matter each.
 - FFmpeg is upstream **without changes**, reduced with options of `configure` in `.devcontainer/Containerfile`
   (`/opt/ffmpeg`), GPLv3 and never `--enable-nonfree`. `scripts/licences.sh` installs the licences of all that goes with
   the player, and fails if there is a library without one.

@@ -1,0 +1,23 @@
+--- a/src/vulkan/swapchain.c
++++ b/src/vulkan/swapchain.c
+@@ -447,11 +447,16 @@
+         p->protoInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+     }
+ 
+-    // Enumerate the supported surface color spaces
++    // Enumerate the supported surface color spaces. There can be more of them
++    // in the second call, if the compositor has just told what it supports.
+     uint32_t num_formats = 0;
+-    VK(vk->GetPhysicalDeviceSurfaceFormatsKHR(vk->physd, p->surf, &num_formats, NULL));
+-    PL_ARRAY_RESIZE(sw, p->formats, num_formats);
+-    VK(vk->GetPhysicalDeviceSurfaceFormatsKHR(vk->physd, p->surf, &num_formats, p->formats.elem));
++    VkResult res;
++    do {
++        VK(vk->GetPhysicalDeviceSurfaceFormatsKHR(vk->physd, p->surf, &num_formats, NULL));
++        PL_ARRAY_RESIZE(sw, p->formats, num_formats);
++        res = vk->GetPhysicalDeviceSurfaceFormatsKHR(vk->physd, p->surf, &num_formats, p->formats.elem);
++    } while (res == VK_INCOMPLETE);
++    PL_VK_ASSERT(res, "vkGetPhysicalDeviceSurfaceFormatsKHR");
+     p->formats.num = num_formats;
+ 
+     PL_INFO(gpu, "Available surface configurations:");
